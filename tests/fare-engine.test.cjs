@@ -8,6 +8,11 @@ const find = name => data.cities.find(city => city.name === name);
 const examples = [
   ['北京', 6, 3], ['北京', 6.01, 4], ['北京', 32, 6], ['北京', 32.01, 7],
   ['上海', 6, 3], ['上海', 16, 4], ['上海', 16.01, 5],
+  ['上海（涨价后）', 4, 3], ['上海（涨价后）', 4.01, 4], ['上海（涨价后）', 8, 4],
+  ['上海（涨价后）', 16, 6], ['上海（涨价后）', 16.01, 7], ['上海（涨价后）', 23, 7],
+  ['上海（涨价后）', 23.01, 8], ['上海（涨价后）', 30, 8], ['上海（涨价后）', 30.01, 9],
+  ['上海（涨价后）', 40, 9], ['上海（涨价后）', 40.01, 10], ['上海（涨价后）', 50, 10],
+  ['上海（涨价后）', 50.01, 11], ['上海（涨价后）', 125, 15], ['上海（涨价后）', 125.01, 16],
   ['广州', 12, 4], ['广州', 12.01, 5], ['深圳', 24, 6], ['深圳', 24.01, 7],
   ['成都', 50, 9], ['成都', 50.01, 10], ['重庆', 55, 9], ['重庆', 55.01, 10],
   ['南京', 61, 9], ['南京', 61.01, 10], ['南京', 76, 10], ['南京', 76.01, 11],
@@ -54,8 +59,14 @@ test('来源来自原始CSV，不再用附图或历史网页覆盖', () => {
   for (const city of data.cities) {
     assert.equal(city.sources.length, 1);
     assert.equal(city.sources[0].type, '从发改委或地铁公司官网获取');
-    assert.equal(city.sources[0].sha256, data.meta.inputSha256);
-    assert.equal(city.audit.status, 'csv');
+    if (city.audit.status === 'manual') {
+      assert.equal(city.audit.label, '按调整公告手工补录');
+      assert.match(city.audit.note, /公告截图/);
+      assert.notEqual(city.sources[0].sha256, data.meta.inputSha256);
+    } else {
+      assert.equal(city.sources[0].sha256, data.meta.inputSha256);
+      assert.equal(city.audit.status, 'csv');
+    }
   }
 });
 test('沈阳按CSV明确的政策封顶计算并参与价差比较', () => {
@@ -92,8 +103,8 @@ test('排序不改变原城市顺序；不适用城市放在价格表最后', ()
   assert.equal(cities[0].name, '天津');
   assert.deepEqual(engine.compare([], 20), []);
 });
-test('45城的原表票档均保留，只有明确政策封顶才启用上限', () => {
-  assert.equal(data.cities.length, 45);
+test('46城的原表票档均保留，只有明确政策封顶才启用上限', () => {
+  assert.equal(data.cities.length, 46);
   assert.deepEqual(data.cities.filter(city => city.capFare != null).map(city => city.name), ['天津', '沈阳']);
   for (const city of data.cities) {
     if (city.pricing === 'stations') continue;
@@ -121,4 +132,17 @@ test('坏的票档数据不能混入构建', () => {
   assert.throws(() => engine.validateCity({ id: 'bad', name: '坏数据', tiers: [{ fare: 7, upTo: 38 }], capFare: 6 }));
   assert.throws(() => engine.validateCity({ id: 'bad', name: '坏数据', tiers: [{ fare: 2, upTo: 5 }, { fare: 3, upTo: 4 }] }));
   assert.throws(() => engine.validateCity({ id: 'bad', name: '坏数据', tiers: [{ fare: 2, upTo: 5 }], stepKm: -1 }));
+});
+test('上海涨价后独立行与现行行保持并列，便于多城对比', () => {
+  const current = find('上海');
+  const adjusted = find('上海（涨价后）');
+  assert.ok(data.cities.indexOf(adjusted) === data.cities.indexOf(current) + 1);
+  assert.equal(adjusted.id, 'city-46');
+  assert.equal(adjusted.audit.status, 'manual');
+  assert.equal(adjusted.stepKm, 15);
+  assert.equal(adjusted.sources.length, 1);
+  assert.equal(adjusted.sources[0].sha256, '0f75be3f16e3506d94363413a00e27e2258bcd3b2f06c468b8007af31943d975');
+  assert.equal(engine.calculate(current, 16).fare, 4);
+  assert.equal(engine.calculate(adjusted, 16).fare, 6);
+  assert.deepEqual(engine.compare([current, adjusted], 16).map(row => [row.city.name, row.fare]), [['上海', 4], ['上海（涨价后）', 6]]);
 });

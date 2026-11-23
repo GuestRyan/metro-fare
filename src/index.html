@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="dark">
   <link rel="icon" href="data:,">
   <title>城市轨道交通票价查询软件</title>
   <style>__STYLES__</style>
@@ -15,6 +15,10 @@
       <button class="nav active" data-view="query" aria-current="page">票价查询</button>
       <button class="nav" data-view="sources">数据来源</button>
     </nav>
+    <div class="theme-switch" role="group" aria-label="界面主题">
+      <button type="button" class="theme-tab" data-theme-option="light" aria-pressed="false">亮色</button>
+      <button type="button" class="theme-tab active" data-theme-option="dark" aria-pressed="true">暗色</button>
+    </div>
     <span id="version" class="version"></span>
   </header>
   <main>
@@ -44,6 +48,14 @@
             <button type="button" id="clear-selection">清空</button>
           </div>
           <div id="city-list" class="city-list" aria-label="城市列表"></div>
+          <div class="city-groups">
+            <div class="section-heading"><h2>城市组</h2><span id="group-count"></span></div>
+            <div class="group-save-row">
+              <input id="group-name" type="text" placeholder="输入组名称" aria-label="城市组名称">
+              <button type="button" id="group-save">保存当前勾选</button>
+            </div>
+            <div id="group-list" class="group-list"></div>
+          </div>
         </form>
       </aside>
       <section class="results" aria-labelledby="results-title">
@@ -60,14 +72,42 @@
         </div>
         <div id="query-tutorial" class="query-tutorial">
           <ol>
-            <li>在左侧填写乘车里程，范围为 0.01–500 公里，最多两位小数。</li>
+            <li>里程留空时显示票价—可乘里程矩阵，票档上下限与刻度间隔可自定义；填写 0.01–500 公里（最多两位小数）后切换到该里程的多城票价对比。</li>
             <li>选择“单城查询”或“多城对比”，再勾选需要查询的城市。</li>
             <li>填写完整后显示票价。点击“规则”查看计价区间，点击“导出 CSV”保存结果。</li>
           </ol>
-          <p>例如：输入 16 公里并选择上海，测算票价为 4 元。</p>
-          <p>天津按站数计价，不能直接用公里数换算。</p>
+          <p>例如：输入 16 公里，上海现行 4 元、上海（涨价后）6 元；搜索框可输入多个关键词筛出多城同时勾选对比。</p>
+          <p>天津按站数计价，矩阵中标注“站数计价”，不能直接用公里数换算。</p>
+          <p>折线图最多绘制 10 座城市；里程折线图的公里刻度可选“按比例”或“按数值”（数值默认 10 公里）；开启“动态对比色”后按色环均匀分配更高对比度颜色，默认使用静态配色。折线图可移动鼠标查看十字光标、各城市在该点的数值；靠近某条折线时会高亮该城市并显示其 XY 坐标。</p>
+          <p>勾选若干城市后可在“城市组”输入名称保存，支持载入、重命名与删除，组合保存在本机浏览器中。</p>
+          <p>右上角可切换亮色/暗色主题，折线图会随主题调整配色。</p>
         </div>
         <p id="empty-state" class="empty-state" hidden></p>
+        <div id="matrix-note" class="matrix-note" hidden>
+          <span class="matrix-note-text">未填写里程时，展示各城市 2–10 元票档对应的可乘里程上限；选中的城市优先，未选择时展示全部城市。<sup class="matrix-inc">+N</sup> 表示再花 1 元增加的公里数，“–”表示该档不存在。</span>
+          <div class="matrix-controls">
+            <label for="matrix-min">票价下限</label><input type="number" id="matrix-min" min="1" max="100" step="1" value="2" aria-label="矩阵票价下限">
+            <span>元 — </span>
+            <label for="matrix-max">票价上限</label><input type="number" id="matrix-max" min="1" max="100" step="1" value="10" aria-label="矩阵票价上限">
+            <span>元，刻度</span>
+            <label for="matrix-step">间隔</label><input type="number" id="matrix-step" min="1" max="100" step="1" value="1" aria-label="矩阵票价刻度间隔">
+            <span>元</span>
+          </div>
+        </div>
+        <div id="view-switch" class="view-switch" hidden>
+          <span class="view-switch-label">对比方式</span>
+          <button type="button" class="view-tab active" data-view-mode="table" aria-pressed="true">表格</button>
+          <button type="button" class="view-tab" data-view-mode="chart" aria-pressed="false">折线图</button>
+          <span class="chart-options">
+            <label for="km-scale-mode">公里刻度</label>
+            <select id="km-scale-mode" aria-label="公里刻度模式">
+              <option value="proportional" selected>按比例刻度</option>
+              <option value="absolute">按数值刻度</option>
+            </select>
+            <label for="km-step">数值间隔</label><input type="number" id="km-step" min="1" max="500" step="1" value="10" aria-label="公里数值刻度间隔">公里
+            <label class="dynamic-color-label"><input type="checkbox" id="dynamic-colors">动态对比色</label>
+          </span>
+        </div>
         <div class="table-scroll">
           <table id="fare-table">
             <thead><tr>
@@ -78,6 +118,7 @@
             </tr></thead>
             <tbody id="fare-rows"></tbody>
           </table>
+          <div id="chart-view" class="chart-view" hidden aria-live="polite"></div>
         </div>
         <section id="rule-detail" class="rule-panel" aria-labelledby="rule-title" hidden></section>
       </section>
