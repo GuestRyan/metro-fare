@@ -145,9 +145,18 @@ async function checkInterface(page, out) {
   check('矩阵折线图可见并绘制曲线', await page.locator('#chart-view').isVisible() && await page.locator('#chart-view .chart-svg').isVisible() && await page.locator('#chart-view .chart-svg polyline').count() > 0 && await page.locator('#chart-view .chart-legend-item').count() > 0);
   check('折线图模式仅隐藏表格保留滚动容器', await page.locator('#fare-table').isHidden() && await page.locator('.table-scroll').first().isVisible() && await page.locator('#chart-view').isVisible());
   check('折线图具备十字光标命中层与提示节点', await page.locator('#chart-view .chart-hitbox').count() === 1 && await page.locator('#chart-view #chart-crosshair').count() === 1 && await page.locator('#chart-view #chart-crosshair-y').count() === 1 && await page.locator('#chart-view .chart-tooltip').count() === 1);
-  const firstPoint = await page.locator('#chart-view .chart-svg circle.chart-dot').first().evaluate(el => ({x:Number(el.getAttribute('cx')), y:Number(el.getAttribute('cy'))}));
-  const svgBox = await page.locator('#chart-view .chart-svg').boundingBox();
-  await page.mouse.move(svgBox.x + firstPoint.x * svgBox.width / 900, svgBox.y + firstPoint.y * svgBox.height / 420);
+  const hoverBox = await page.locator('#chart-view .chart-hitbox').boundingBox();
+  const tipX = async () => {
+    const t = await page.locator('#chart-view .chart-tooltip').innerText();
+    const m = t.match(/=\s*([\d.]+)/);
+    return m ? Number(m[1]) : NaN;
+  };
+  await page.mouse.move(hoverBox.x + 2, hoverBox.y + hoverBox.height / 2);
+  const xLeft = await tipX();
+  await page.mouse.move(hoverBox.x + hoverBox.width - 2, hoverBox.y + hoverBox.height / 2);
+  const xRight = await tipX();
+  check('X轴吸附随鼠标位置变化（非锁定最大值）', Number.isFinite(xLeft) && xLeft < xRight && xRight === 10);
+  await page.mouse.move(hoverBox.x + hoverBox.width / 2, hoverBox.y + hoverBox.height / 2);
   const tipText = await page.locator('#chart-view .chart-tooltip').innerText();
   check('悬停显示十字光标、XY坐标与高亮城市', await page.locator('#chart-view #chart-crosshair').getAttribute('visibility') === 'visible' && await page.locator('#chart-view #chart-crosshair-y').getAttribute('visibility') === 'visible' && await page.locator('#chart-view .chart-tooltip').isVisible() && tipText.includes('悬停：') && /\(\s*[\d.]+\s*,\s*[\d.]+\s*\)/.test(tipText) && await page.locator('#chart-view .chart-svg .chart-line-active').count() === 1 && await page.locator('#chart-view .chart-legend-active').count() === 1);
   await page.mouse.move(0, 0);

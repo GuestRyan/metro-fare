@@ -257,7 +257,7 @@
       let nearest = allXs[0];
       let best = Infinity;
       allXs.forEach(x => {
-        const delta = Math.abs(x - vx);
+        const delta = Math.abs(x - vxData);
         if (delta < best) { best = delta; nearest = x; }
       });
       const px = sx(nearest).toFixed(1);
@@ -270,6 +270,7 @@
       let hoveredPoint = null;
       let bestPoint = Infinity;
       const rectForHit = {left: rect.left, top: rect.top, width: rect.width, height: rect.height};
+      const vxData = xMin + (vx - box.left) / plotW * (xMax - xMin);
       data.series.forEach((series, seriesIndex) => {
         const point = series.points.find(p => Math.abs(p.x - nearest) < 1e-6);
         if (!point) return;
