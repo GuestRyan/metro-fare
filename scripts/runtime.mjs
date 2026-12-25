@@ -9,9 +9,9 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const windows = process.platform === 'win32';
 export const executable = (name) => name + (windows ? '.exe' : '');
 
-/** 本机把 Rust/Gradle 缓存放在 D 盘，只有真实存在时才作为兜底。 */
+/** 可选的外部工具链环境变量兜底（默认不写死本机路径，交由系统环境与标准目录解析）。 */
 export function toolchainDefaults() {
-  return { RUSTUP_HOME: '<RUSTUP_HOME>', CARGO_HOME: '<CARGO_HOME>', GRADLE_USER_HOME: '<GRADLE_USER_HOME>' };
+  return {};
 }
 
 /** 找出真正含 cargo/rustup 的 bin 目录（尊重已有 CARGO_HOME，再按常见位置兜底）。 */
@@ -20,7 +20,6 @@ export function cargoBinDirs(env = process.env) {
     env.CARGO_HOME && path.join(env.CARGO_HOME, 'bin'),
     env.RUSTUP_HOME && path.join(env.RUSTUP_HOME, '..', 'cargo', 'bin'),
     path.join(root, 'build', 'cargo', 'bin'),
-    '<CARGO_HOME>/bin',
     path.join(os.homedir(), '.cargo', 'bin'),
   ];
   return [...new Set(candidates.filter(Boolean))]
@@ -41,9 +40,9 @@ export function buildEnvironment() {
   if (bins.length) env[pathKey] = [...bins, env[pathKey] || ''].filter(Boolean).join(path.delimiter);
   if (windows) {
     env.ProgramData ||= env.ALLUSERSPROFILE || path.join(env.SystemDrive || 'C:', 'ProgramData');
-    // MinGW 的 windres/dlltool 不在 PATH 时 Tauri 的资源编译会失败。
-    const mingw = '<MINGW_BIN>';
-    if (existsSync(mingw) && !String(env[pathKey]).split(path.delimiter).includes(mingw)) {
+    // MinGW 的 windres/dlltool 不在 PATH 时，可通过 MINGW_BIN 环境变量指定目录。
+    const mingw = env.MINGW_BIN;
+    if (mingw && existsSync(mingw) && !String(env[pathKey]).split(path.delimiter).includes(mingw)) {
       env[pathKey] = [mingw, env[pathKey]].filter(Boolean).join(path.delimiter);
     }
   }
