@@ -1,5 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
-$exePath = Join-Path $PSScriptRoot '../release/windows/里程票价查询.exe'
+$exePath = Join-Path $PSScriptRoot '../release/windows/地铁票价.exe'
 if (!(Test-Path -LiteralPath $exePath)) {
   $candidate = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '../release/windows') -Filter '*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '-setup' } | Select-Object -First 1
   if (!$candidate) { throw "Native executable not found: $exePath" }

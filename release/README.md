@@ -2,16 +2,16 @@
 
 ## 运行
 
-- Windows 桌面端：直接打开 `windows/里程票价查询.exe`（单个可执行文件，无需附加 DLL），系统需安装 Microsoft Edge WebView2 Runtime。
-- Android 端：安装 `android/地铁票价对比.apk`（`arm64-v8a`，要求 Android 8.0 / API 26 及以上）。
+- Windows 桌面端：直接打开 `windows/地铁票价.exe`（单个可执行文件，无需附加 DLL），系统需安装 Microsoft Edge WebView2 Runtime。
+- Android 端：安装 `android/地铁票价.apk`（`arm64-v8a`，要求 Android 8.0 / API 26 及以上）。
 - 离线网页：直接打开 `web/index.html`，无需启动本地服务器。
 
 首次打开时里程为空且未选择城市，界面直接展示 2–10 元票价—可乘里程矩阵（支持自定义票档上下限、刻度间隔与折线图切换）；输入 0.01 至 500 公里并勾选城市后切换为单城查询或多城对比结果。天津放在城市列表末尾并标注「天津（站数计价）」，选择后不按公里数报价。数据来源只显示文字说明，不直接提供超链接。重新打开不恢复上次的里程和城市勾选（城市组保存于本地 `localStorage`）。
 
 ## 文件
 
-- `windows/里程票价查询.exe`：MyGo 构建的 Windows x64 单文件程序。
-- `android/地铁票价对比.apk`：MyGo 构建的 Android arm64 安装包。
+- `windows/地铁票价.exe`：MyGo 构建的 Windows x64 单文件程序。
+- `android/地铁票价.apk`：MyGo 构建的 Android arm64 安装包。
 - `web/index.html`：单文件离线查询网页。
 
 ## 说明

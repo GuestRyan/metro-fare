@@ -215,10 +215,10 @@ try {
 
     const info = publishArtifact(
       apk,
-      path.join(root, 'release/android/地铁票价对比.apk'),
-      '地铁票价对比 ' + version + ' Android APK (' + platform + ')\n',
+      path.join(root, 'release/android/地铁票价.apk'),
+      '地铁票价 ' + version + ' Android APK (' + platform + ')\n',
     );
-    console.log('已发布 release/android/地铁票价对比.apk（'
+    console.log('已发布 release/android/地铁票价.apk（'
       + (info.size / 1024 / 1024).toFixed(2) + ' MB，' + info.size + ' 字节，sha256 '
       + info.digest.slice(0, 16) + '…，耗时 ' + elapsedSeconds + ' 秒）');
   }

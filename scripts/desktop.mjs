@@ -31,8 +31,8 @@ try {
     const outputDir = path.join(root, 'release/windows');
     const info = publishArtifact(
       exe,
-      path.join(outputDir, '里程票价查询.exe'),
-      '里程票价查询 ' + version + '\n',
+      path.join(outputDir, '地铁票价.exe'),
+      '地铁票价 ' + version + '\n',
     );
     if (installer) {
       const expectedPrefix = slug + '-setup-' + version + '-';
@@ -47,7 +47,7 @@ try {
       );
       console.log('已发布安装包 ' + setup + '，' + setupInfo.size + ' 字节，sha256 ' + setupInfo.digest.slice(0, 16) + '…');
     }
-    console.log('已发布里程票价查询 ' + version + '（'
+    console.log('已发布 release/windows/地铁票价.exe（'
       + (info.size / 1024 / 1024).toFixed(2) + ' MB，' + info.size + ' 字节，sha256 '
       + info.digest.slice(0, 16) + '…，耗时 ' + elapsedSeconds + ' 秒）');
   }
