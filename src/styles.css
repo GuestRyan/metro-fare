@@ -262,7 +262,7 @@ dialog::backdrop { background: #0005; }
 [data-theme="dark"] .chart-options input[type="number"] {
   color: #e6e9ef; background: #151a22; border-color: #3a4250;
 }
-[data-theme="dark"] .controls { border-right-color: #2a303b; }
+[data-theme="dark"] .controls { border-right-color: #2a303b; border-bottom-color: #2a303b; }
 [data-theme="dark"] .city-groups { border-top-color: #2a303b; }
 [data-theme="dark"] .table-scroll th,
 [data-theme="dark"] .table-scroll td,

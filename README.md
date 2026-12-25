@@ -1,139 +1,160 @@
 # 城市轨道交通票价查询软件（metro-fare）
 
-输入公里数，查询一座城市或比较多座城市的**普通成人单程票规则价格**。纯离线运行，无网络请求。
+输入公里数，查询一座城市或比较多座城市的**普通成人单程票规则价格**。软件在离线环境下运行，不依赖网络请求。
 
 ## 功能
 
-- **票价—里程矩阵**：里程留空时直接展示各城市 2–10 元票档对应的可乘里程上限，票档上下限与刻度间隔（默认 1 元）均可自定义；选中的城市优先，未选择时展示全部城市。天津标注“站数计价”。
-- **绘图对比**：结果区可切换“表格 / 折线图”。里程留空时折线图为“票价 → 可乘里程”（横轴按当前票价刻度），填写里程后为“里程 → 票价”；里程轴可选“按比例刻度”或“按数值刻度”（数值间隔默认 10 公里），折线带数据点、暗色主题下使用高对比配色。折线图最多绘制 10 座城市，可选“动态对比色”按色环均匀分配高对比度颜色（默认静态配色）；超过上限的城市与按站数计价的城市以文字说明，不绘制误导曲线。折线图支持十字光标：鼠标悬停自动吸附最近采样点，显示该点各城市数值；靠近某条折线时高亮该城市（其余曲线淡化）并同步显示其 XY 坐标。
-- **明暗主题**：顶栏一键切换亮色/暗色主题，表格、表单与折线图配色同步切换。
-- **单城查询**：输入里程，给出票价、命中区间与完整票档表（当前档位高亮）。
-- **多城对比**：一次输入，按票价从低到高排序，最低价行高亮；也可按城市名排序。城市搜索支持空格或逗号分隔的多个关键词，一次筛出多座城市勾选对比。
-- **城市组**：把当前勾选的若干城市命名保存为城市组，支持载入、重命名与删除，组合持久化在本机浏览器 localStorage 中。
-- **公里数值刻度**：矩阵折线图纵轴为可乘里程（公里），切换“按数值刻度”后按设定间隔（默认 10 公里）整点铺开；里程折线图横轴数值刻度同样按间隔整点显示。
-- **规则与来源**：每城展示政策原文、排除项与来源说明；原始网址保留在数据文件和导出结果中。
-- **CSV 导出**：导出带 BOM 的 UTF-8 表格，含命中区间、数据依据、规则摘要、来源网址、整理日期与适用说明。
-- **站数票制**：天津按站数计价，明确拒绝里程换算，不给出错误数字。
+- **票价—里程矩阵**：里程留空时展示各城市 2–10 元票档对应的可乘里程上限，票档上下限与刻度间隔（默认 1 元）都可以自定义。选中的城市会优先显示，未选择时展示全部城市；天津按站数计价并单独标注。
+- **绘图对比**：结果区可以在“表格”和“折线图”之间切换。里程留空时折线图显示“票价 → 可乘里程”（横轴按当前票价刻度），填写里程后显示“里程 → 票价”；里程轴支持“按比例刻度”和“按数值刻度”（数值间隔默认 10 公里）。折线图最多同时绘制 10 座城市，可选“动态对比色”按色环均匀分配更高对比度的颜色。鼠标悬停时显示十字光标并吸附到最近采样点，列出各城市数值；靠近某条曲线时高亮该城市及其图例，并显示 XY 坐标。
+- **明暗主题**：顶栏提供亮色和暗色切换，默认使用暗色主题，表格、表单与折线图配色同步切换。
+- **单城查询**：输入里程后显示票价、适用区间和完整票档表，并高亮当前所在档位。
+- **多城对比**：一次输入里程即可按票价从低到高排序，最低价行高亮，也支持按城市名称排序。城市搜索框支持用空格或逗号分隔多个关键词，方便同时勾选多座城市。
+- **城市组**：可将当前勾选的城市命名保存为城市组，支持载入、重命名和删除，数据保存在本地浏览器的 `localStorage` 中。
+- **规则与来源**：每座城市展示计价规则原文、适用备注与来源说明。
+- **CSV 导出**：导出带 UTF-8 BOM 的表格文件，包含适用区间、数据依据、规则摘要、来源网址、整理日期与适用说明。
+- **站数票制**：天津按站数计价，程序会明确提示不支持里程换算，避免输出错误金额。
 
 ## 数据
 
-46 座城市、362 个票档，全部来自 `src/fares.json`。原始数据为根目录《地铁票价对比.csv》；另按用户提供的公告补录「上海（涨价后）」独立行，标注为人工补录且不覆盖现行上海规则。
+目前收录 46 座城市、362 个票档，全部保存在 `src/fares.json` 中。基础数据来自根目录的《地铁票价对比.csv》；「上海（涨价后）」作为独立行 `city-46` 单独收录，标注为人工补录并保留现行上海规则。
 
-数据带完整溯源结构：
+数据文件记录了完整的溯源字段：
 
-- `meta.inputSha256`：原始 CSV 的 SHA-256，测试中有对应断言——改数据必须能追溯到具体 CSV 版本。
-- 每城均有 `rule`（政策原文）、`scope`（排除项）、`note`、`region`、`sources`、`audit`。
-- 来源文字统一为「从发改委或地铁公司官网获取」，**不意味着各网址内容已独立验证**。
+- `meta.inputSha256` 保存当前 `地铁票价对比.csv` 的 SHA-256（`00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341`），单元测试会核对该值。
+- 本轮已修正 CSV 与 `src/fares.json` 中 6 处内部数值问题：温州、金华、台州的最高票价可乘里程分别为 72、88、52 公里；石家庄、徐州、南通的最大阶梯跨度分别为 10、20、20 公里。
+- 每座城市都包含 `rule`（政策原文）、`scope`（排除项说明）、`note`、`region`、`sources` 与 `audit`。
+- 来源文字统一写作「从发改委或地铁公司官网获取」，不代表外部网址内容已经全部逐条自动校验。
 
-测算边界（`meta.scope` / `meta.disclaimer`）：只收录成人单程票规则，不计算折扣、换乘补贴和另行计价服务；不代表线路可达、政策仍有效或实时售票报价。
+适用说明（`meta.scope` / `meta.disclaimer`）：仅计算普通成人单程票规则价格，不包含折扣、换乘补贴和另行计价服务，也不代表具体线路可达性、政策最新效力或实时售票价格。
+
+### 上海（涨价后）说明
+
+「上海（涨价后）」按《调整后的轨道交通票价》公告补录（2026-12-01 生效），规则为：起乘价 3 元（0–4 公里）；后续按 4、4、4、7、7、10、10 公里递增 1 元；50 公里以上每 15 公里加 1 元。磁浮线、金山铁路、市域机场线及后续开通的市域线不在该次调整范围内。该行在 `src/fares.json` 中以 `audit.status = "manual"` 标记，来源哈希为公告截图 SHA-256（`0f75be3f16e3506d94363413a00e27e2258bcd3b2f06c468b8007af31943d975`）。
 
 ## 架构
 
-壳/核分离，计价引擎与 UI 完全解耦：
+项目使用 **Go + MyGo** 作为桌面端与 Android 端运行外壳，计价引擎与界面文件分开存放：
 
 ```text
-src/fare-engine.cjs   纯函数 UMD 模块，无 DOM 依赖，可在 Node 中完整测试
-src/fares.json        46 城结构化票价数据
-src/app.js            UI 薄壳（innerHTML 渲染，全部插值过 escapeHtml）
-src/index.html        三个 __DATA__ / __ENGINE__ / __APP__ 占位符
-scripts/web.mjs       把三个源文件组装成单文件离线网页
-src-tauri/            Tauri 2 壳（Windows NSIS + Android APK）
+src/fare-engine.cjs     前端纯函数计价模块（UMD），可在 Node 中直接测试
+src/fares.json          46 座城市结构化票价数据
+src/app.js              前端交互脚本（所有动态 HTML 插值都经过 escapeHtml）
+src/styles.css          亮色/暗色主题与响应式样式
+src/index.html          包含 __STYLES__ / __DATA__ / __ENGINE__ / __APP__ 占位符的模板
+scripts/web.mjs         将样式、数据、引擎与脚本组装为单文件离线网页
+internal/fare/          Go 计价引擎及测试，与前端计算结果保持一致
+main.go                 MyGo 应用入口、绑定服务与导航安全检查
+mygo.json               MyGo 构建与打包配置（Windows 与 Android minSdk 26）
+resources/              应用图标（icon.png / icon.ico）
 ```
 
-`src/fare-engine.cjs` 导出 7 个函数：
+`src/fare-engine.cjs` 与 `internal/fare/` 都提供 7 个核心函数/方法（Go 端首字母大写）：
 
-| 函数 | 作用 |
+| 函数 | 说明 |
 | --- | --- |
-| `parseDistance(value)` | 解析里程，限制 0.01～500 km，返回百分之一公里整数精度 |
-| `validateCity(city)` | 数据防线：票档里程与票价双严格递增、封顶价不小于已列票价 |
-| `calculate(city, input)` | 单城计价，返回 `kind` / `fare` / 命中区间 / `extended` 标记 |
-| `compare(cities, input, order)` | 多城对比排序（票价优先，不适用者沉尾） |
-| `interval(result)` | 命中区间文案，如 `6 < 里程 <= 12 公里` |
-| `csvCell(value)` | CSV 单元格转义，含公式注入防护 |
-| `toCsv(rows, km, checkedOn)` | 生成带 BOM 的导出表格 |
+| `parseDistance(value)` | 解析里程，限定 0.01～500 公里，转为百分之一公里整数 |
+| `validateCity(city)` | 校验城市票档的里程与票价严格递增，以及封顶价不低于已列票价 |
+| `calculate(city, input)` | 计算单城票价，返回 `kind`、`fare`、适用区间与 `extended` 标记 |
+| `compare(cities, input, order)` | 多城对比排序，不适用城市排在末尾 |
+| `interval(result)` | 生成适用区间文本，如 `6 < 里程 <= 12 公里` |
+| `csvCell(value)` | 转义 CSV 单元格并对公式开头字符加 `'` 前缀 |
+| `toCsv(rows, km, checkedOn)` | 生成带 UTF-8 BOM 的 CSV 内容 |
 
 ### 计价规则
 
-票价计算**全程使用百分之一公里整数运算**（`Math.round(km * 100)`），规避浮点误差。三种票制分流：
+计价过程全程使用百分之一公里整数运算（`Math.round(km * 100)`，Go 端使用 `int64`），避免浮点数误差。三种票制分别处理：
 
 | 票制 | 城市数 | 行为 |
 | --- | --- | --- |
-| `distance` + `stepKm` | 44 | 超出已列票档后按每 `stepKm` 公里 +1 元递推 |
-| `distance` + `capFare` | 1 | 政策性封顶（仅 CSV 标记为「是」的才启用） |
-| `stations` | 1（天津） | 按站数计价，里程查询直接返回 `unsupported` |
+| `distance` + `stepKm` | 44 | 超出已列票档后每 `stepKm` 公里加 1 元 |
+| `distance` + `capFare` | 1（沈阳） | 按政策封顶价计算 |
+| `stations` | 1（天津） | 按站数计价，里程查询返回 `unsupported` |
 
-边界语义：**恰好到分界点仍用该档，多出 0.01 公里才进下一档**（与「6 公里(含)内 3 元」的惯例一致）。
+边界规则为：恰好到达分界点时仍按当前档计费，超过 0.01 公里才进入下一档。外推与封顶结果都会标记 `extended: true`，便于界面区分政策档位与外推区间。
 
-递推与封顶结果都标记 `extended: true`，UI 因此能区分「政策内」与「推算外延」，不把推测伪装成政策。
+## 构建与编译速度
 
-## 开发
+使用 Go 1.27.3（本地 `go` 在 `GOTOOLCHAIN=auto` 下自动获取）和 `github.com/egoist/mygo@v1.0.0-beta.16` 后，实测构建速度如下（同一台 Windows 开发机）：
 
-需要 Node.js >= 22.12.0。
+| 目标 | 首次编译 | 增量编译 | 产物 |
+| --- | --- | --- | --- |
+| 离线网页 | < 1 秒 | < 1 秒 | `release/web/index.html` |
+| Windows x64 单文件程序 | 约 23.7 秒 | 约 4.1 秒 | `release/windows/里程票价查询.exe`（约 7.9 MB，无附加 DLL） |
+| Android arm64 APK | 首次拉取 Gradle 依赖较慢 | 约 1 分 20 秒 | `release/android/地铁票价对比.apk`（约 11.4 MB，`minSdk 26`） |
 
-```bash
-npm ci
-npm test                                       # 110 个 node:test 断言
-node scripts/web.mjs --serve                   # 开发服务器 http://127.0.0.1:4173
-node scripts/web.mjs                           # 生成单文件离线网页到 release/web
-```
+## 开发与打包
 
-Windows 桌面构建（需 Rust + Windows C/C++ 工具链 + WebView2）：
+运行环境要求：
 
-```bash
-npm run desktop:build       # NSIS 安装包
-npm run desktop:dev         # 开发模式
-```
+- Node.js >= 22.12.0（用于构建离线网页与运行前端测试）
+- Go（启用 `GOTOOLCHAIN=auto`，项目声明 `go 1.27.3`）
+- Windows 桌面端需要系统已安装 WebView2 Runtime
+- Android 构建需要 JDK 17 或 21、Android SDK 和 Android NDK
 
-Android 构建：
-
-```bash
-npm run android:doctor      # 环境检查
-npm run android:build       # aarch64 APK
-```
-
-页面回归测试需要 Playwright 和 Edge：
+常用命令：
 
 ```bash
-node tests/ui-smoke.cjs                        # 需先构建 release/web
-PLAYWRIGHT_PATH=<模块目录> node tests/ui-smoke.cjs
-QA_DIR=<输出目录> node tests/ui-smoke.cjs
+npm run doctor              # 检查 Go / MyGo / WebView2 / Android 工具链
+npm test                    # 运行前端计价引擎测试（110 条断言）
+npm run go:test             # 运行 Go 计价引擎与应用入口测试
+npm run web                 # 生成单文件离线网页 release/web/index.html
+npm run web:dev             # 启动本地网页预览服务 http://127.0.0.1:4173
 ```
+
+Windows 桌面端：
+
+```bash
+npm run desktop:dev         # 启动桌面端开发模式
+npm run desktop:build       # 生成单文件 release/windows/里程票价查询.exe（跳过 NSIS 安装包）
+npm run desktop:installer   # 同时生成 NSIS 安装包
+```
+
+Android 端：
+
+```bash
+npm run android:doctor      # 检查 Android 工具链（JDK 17/21、SDK、NDK 与 MyGo 环境）
+npm run android:dev         # 推送到设备或模拟器调试
+npm run android:build       # 生成 arm64 APK 并发布到 release/android/地铁票价对比.apk
+```
+
+一键打包全部产物：
+
+```bash
+npm run package
+powershell -ExecutionPolicy Bypass -File scripts/package-all.ps1 -DesktopOnly
+powershell -ExecutionPolicy Bypass -File scripts/package-all.ps1 -SkipAndroid
+```
+
+Android 正式签名需要在 `mygo.json` 中配置 `android.keystore` 路径，并通过环境变量 `MYGO_ANDROID_KEYSTORE_PASSWORD`（以及可选的 `MYGO_ANDROID_KEY_PASSWORD`）传入密码；未配置时 MyGo 默认使用 debug 密钥签名。脚本也兼容通过 `METRO_FARE_ANDROID_KEYSTORE`、`METRO_FARE_ANDROID_STORE_PASSWORD` 与 `METRO_FARE_ANDROID_KEY_PASSWORD` 传入密码并提示补齐配置。
 
 ## 测试
 
-`tests/fare-engine.test.cjs` 是 110 个 `node:test` 断言，覆盖：
-
-- 原始 CSV SHA-256 溯源断言，人工补录行单独核对公告截图 SHA-256；
-- 全量票档端点逐一验证 + `upTo + 0.01` 进位验证（362 个票档全部）；
-- 1→500 km 票价单调不减；
-- 排序稳定性（不适用城市沉尾）；
-- CSV 公式注入防护（以 `=` `+` `-` `@` `\t` `\r` 开头的内容加 `'` 前缀）；
-- 坏票档数据被 `validateCity` 拒绝。
-
-另有 `tests/ui-smoke.cjs`（Playwright + Edge，file:// 入口）与 `tests/ui-cases.cjs`（页面回归用例集，被 ui-smoke 引用）。
+- `npm test` 运行 `tests/fare-engine.test.cjs`（110 条 `node:test` 断言），覆盖 CSV SHA-256 核对、362 个票档与 `upTo + 0.01` 进位检查、1～500 公里单调性、排序稳定性、CSV 公式注入转义和坏数据拒绝。
+- `npm run go:test` 运行 `go test ./...`，验证 Go 端计价引擎与应用入口 URL 检查，确认 46 座城市、362 个票档及特殊规则与前端完全一致。
+- `node tests/ui-smoke.cjs` 使用 Playwright 和 Edge 对 `release/web/index.html` 运行页面回归检查（可通过 `PLAYWRIGHT_PATH` 和 `QA_DIR` 指定模块路径与输出目录）。
+- `node tests/native-smoke.cjs` 通过 WebView2 CDP 启动 `release/windows/里程票价查询.exe`，检查原生调用、页面功能与外部链接安全限制。
 
 ## 安全性
 
-- 计价引擎为纯函数，无 I/O、无网络、无 `eval`。
-- UI 层所有 `innerHTML` 插值都过 `escapeHtml()`，覆盖 `&` `<` `>` `\"` `'` 五字符，`String(value ?? '')` 兜住 null/undefined。
-- CSV 导出对 `=` `+` `-` `@` `\t` `\r` 开头的内容加 `'` 前缀，防止表格软件执行公式。
-- Tauri capabilities 仅授予 `core:default`，CSP 为 `default-src 'self'`，禁止 shell / fs / network 访问。
+- 前端计价引擎与 Go 计价引擎均为纯内存计算，不发起网络请求，不使用 `eval`。
+- 前端所有 `innerHTML` 插值都经过 `escapeHtml()` 转义（覆盖 `&` `<` `>` `"` `'` 五个字符）。
+- CSV 导出对以 `=`、`+`、`-`、`@`、`\t`、`\r` 开头的内容添加 `'` 前缀，防止表格软件将其当作公式执行。
+- Go 应用入口通过 `OnWillNavigate` 拦截非应用自身来源的顶层导航，通过 `SetWindowOpenHandler` 和 `AppService.OpenExternal` 仅允许 `http://` 与 `https://` 外部链接，拒绝 `javascript:` 等其他协议。
 
 ## 目录
 
 ```text
-src/            计价引擎、数据、UI 源文件
-tests/          node:test 单元测试 + Playwright 页面回归
-scripts/        构建、打包脚本
-src-tauri/      Tauri 2 桌面 / Android 壳
-release/        发布产物与说明
-build/          构建临时目录（已忽略）
+src/            前端计价引擎、数据与界面源文件
+internal/fare/  Go 计价引擎与单元测试
+resources/      应用图标
+tests/          前端单元测试、页面回归脚本与桌面端实机测试脚本
+scripts/        离线网页、桌面端、Android 端与一键打包脚本
+docs/           数据对比、矩阵与统计说明文档
+release/        发布产物目录
+dist/           MyGo 编译输出目录（已忽略）
+build/          临时构建与测试输出目录（已忽略）
 ```
 
 ## 许可
 
 本项目基于 [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE) 开源。任何修改、衍生分发或基于修改版本提供网络服务，均需按 AGPL-3.0 协议开放对应源代码；如需闭源商业授权，请联系作者（GuestRyan）。
-
-## 上海票价调整补录说明
-
-「上海（涨价后）」按用户提供的《调整后的轨道交通票价》公告手工补录，规则为：起乘价 3 元、0–4 公里；后续按 4、4、4、7、7、10、10 公里递增 1 元；50 公里以上每 15 公里加 1 元。市域线票价保持不变，磁浮线、金山铁路、市域机场线及以后开通的市域线不在本次调整范围。原始 CSV 未收录该行，因此数据审计状态为 `manual`，来源哈希为公告截图 SHA-256（`0f75be3f16e3506d94363413a00e27e2258bcd3b2f06c468b8007af31943d975`），并与现行上海规则并列保留、不覆盖。

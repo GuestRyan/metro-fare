@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, copyFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -9,42 +9,39 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const windows = process.platform === 'win32';
 export const executable = (name) => name + (windows ? '.exe' : '');
 
-/** 可选的外部工具链环境变量兜底（默认不写死本机路径，交由系统环境与标准目录解析）。 */
+/** 可选的外部工具链默认目录（不写死本机路径，交由系统环境与标准目录解析）。 */
 export function toolchainDefaults() {
   return {};
 }
 
-/** 找出真正含 cargo/rustup 的 bin 目录（尊重已有 CARGO_HOME，再按常见位置兜底）。 */
-export function cargoBinDirs(env = process.env) {
+/** 查找包含 go 可执行文件的目录（优先使用已有 GOROOT，再检查常见安装位置）。 */
+export function goBinDirs(env = process.env) {
   const candidates = [
-    env.CARGO_HOME && path.join(env.CARGO_HOME, 'bin'),
-    env.RUSTUP_HOME && path.join(env.RUSTUP_HOME, '..', 'cargo', 'bin'),
-    path.join(root, 'build', 'cargo', 'bin'),
-    path.join(os.homedir(), '.cargo', 'bin'),
+    env.GOROOT && path.join(env.GOROOT, 'bin'),
+    windows ? 'C:/Go/bin' : '/usr/local/go/bin',
+    path.join(os.homedir(), 'go', 'bin'),
+    path.join(os.homedir(), '.local', 'go', 'bin'),
   ];
   return [...new Set(candidates.filter(Boolean))]
-    .filter((dir) => existsSync(path.join(dir, executable('cargo'))) || existsSync(path.join(dir, executable('rustup'))));
+    .filter((dir) => existsSync(path.join(dir, executable('go'))));
 }
 
 /**
- * 构建子进程需要的环境变量。从 GUI / 非交互终端启动时 PATH 里往往没有 cargo，
- * 这里显式补齐，保证一键打包与手工在终端里跑得到同样的结果。
+ * 构建子进程需要的环境变量：保持 GOTOOLCHAIN=auto 并确保 go 可执行文件在 PATH 中，
+ * 使一键打包与手工在终端执行获得一致结果。
  */
-export function buildEnvironment() {
-  const env = { ...process.env };
+export function buildEnvironment(baseEnv = process.env) {
+  const env = { ...baseEnv };
   for (const [key, fallback] of Object.entries(toolchainDefaults())) {
     if (!env[key] && existsSync(fallback)) env[key] = fallback;
   }
-  const bins = cargoBinDirs(env);
+  env.GOTOOLCHAIN ||= 'auto';
   const pathKey = Object.keys(env).find((key) => key.toUpperCase() === 'PATH') || 'PATH';
-  if (bins.length) env[pathKey] = [...bins, env[pathKey] || ''].filter(Boolean).join(path.delimiter);
+  const existing = String(env[pathKey] || '').split(path.delimiter).filter(Boolean);
+  const goDirs = goBinDirs(env).filter((dir) => !existing.includes(dir));
+  if (goDirs.length) env[pathKey] = [...goDirs, ...existing].join(path.delimiter);
   if (windows) {
     env.ProgramData ||= env.ALLUSERSPROFILE || path.join(env.SystemDrive || 'C:', 'ProgramData');
-    // MinGW 的 windres/dlltool 不在 PATH 时，可通过 MINGW_BIN 环境变量指定目录。
-    const mingw = env.MINGW_BIN;
-    if (mingw && existsSync(mingw) && !String(env[pathKey]).split(path.delimiter).includes(mingw)) {
-      env[pathKey] = [mingw, env[pathKey]].filter(Boolean).join(path.delimiter);
-    }
   }
   return env;
 }
@@ -55,13 +52,13 @@ export function execute(command, args, options = {}) {
   if (result.status !== 0) throw new Error(command + ' failed with exit code ' + result.status);
 }
 
-/** 兼容旧调用入口，但只生成新版查询页。 */
+/** 生成离线查询网页。 */
 export function runBuild() {
   execute(process.execPath, [path.join(root, 'scripts/web.mjs')]);
   return process.execPath;
 }
 
-// 单次构建的校验记录留在工作目录；交付包由打包脚本统一计算。
+/** 计算并记录单次构建产物的 SHA-256 校验值。 */
 export function writeChecksum(file, description) {
   const digest = createHash('sha256').update(readFileSync(file)).digest('hex');
   const checks = path.join(root, 'workfiles/build-checksums');
@@ -70,7 +67,7 @@ export function writeChecksum(file, description) {
   return { digest, size: statSync(file).size };
 }
 
-// 发布文件后记录校验值。
+/** 复制构建产物到发布目录并写入校验记录。 */
 export function publishArtifact(source, target, description) {
   mkdirSync(path.dirname(target), { recursive: true });
   copyFileSync(source, target);

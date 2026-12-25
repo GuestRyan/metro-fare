@@ -254,6 +254,7 @@
     hitbox.addEventListener('mousemove', event => {
       const rect = svgEl.getBoundingClientRect();
       const vx = (event.clientX - rect.left) * width / rect.width;
+      const vxData = xMin + (vx - box.left) / plotW * (xMax - xMin);
       let nearest = allXs[0];
       let best = Infinity;
       allXs.forEach(x => {
@@ -270,7 +271,6 @@
       let hoveredPoint = null;
       let bestPoint = Infinity;
       const rectForHit = {left: rect.left, top: rect.top, width: rect.width, height: rect.height};
-      const vxData = xMin + (vx - box.left) / plotW * (xMax - xMin);
       data.series.forEach((series, seriesIndex) => {
         const point = series.points.find(p => Math.abs(p.x - nearest) < 1e-6);
         if (!point) return;
@@ -293,11 +293,14 @@
         svgEl.querySelectorAll('.chart-line').forEach(line => {
           line.classList.toggle('chart-line-active', Number(line.dataset.series) === hoveredIndex);
         });
-        svgEl.querySelectorAll('.chart-legend-item').forEach(item => {
+        chartEl.querySelectorAll('.chart-legend-item').forEach(item => {
           item.classList.toggle('chart-legend-active', Number(item.dataset.series) === hoveredIndex);
         });
       } else {
         crosshairY.setAttribute('visibility', 'hidden');
+        svgEl.classList.remove('chart-hovering');
+        svgEl.querySelectorAll('.chart-line').forEach(line => line.classList.remove('chart-line-active'));
+        chartEl.querySelectorAll('.chart-legend-item').forEach(item => item.classList.remove('chart-legend-active'));
       }
       dotsGroup.innerHTML = dots;
       tooltip.textContent = lines.join('\n');
@@ -311,7 +314,7 @@
       crosshairY.setAttribute('visibility', 'hidden');
       svgEl.classList.remove('chart-hovering');
       svgEl.querySelectorAll('.chart-line').forEach(line => line.classList.remove('chart-line-active'));
-      svgEl.querySelectorAll('.chart-legend-item').forEach(item => item.classList.remove('chart-legend-active'));
+      chartEl.querySelectorAll('.chart-legend-item').forEach(item => item.classList.remove('chart-legend-active'));
       dotsGroup.innerHTML = '';
       tooltip.hidden = true;
     });

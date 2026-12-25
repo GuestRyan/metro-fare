@@ -97,7 +97,7 @@ async function checkInterface(page, out) {
   for(const name of ['北京','南京','沈阳']) await page.getByRole('checkbox',{name,exact:true}).check();
   await page.locator('#city-search').fill('南');
   check('城市搜索不移除已有选择', await page.locator('#fare-rows tr').count() === 3);
-  check('城市搜索筛出南京', await page.locator('#city-list label').count() === 1);
+  check('城市搜索筛出含南城市（5城）', await page.locator('#city-list label').count() === 5 && (await page.locator('#city-list').innerText()).includes('南京'));
   await page.locator('#city-search').fill('上海 天津');
   check('多关键词筛选上海两版与天津', await page.locator('#city-list label').count() === 3
     && (await page.locator('#city-list').innerText()).includes('上海（涨价后）'));
@@ -158,7 +158,7 @@ async function checkInterface(page, out) {
   check('X轴吸附随鼠标位置变化（非锁定最大值）', Number.isFinite(xLeft) && xLeft < xRight && xRight === 10);
   await page.mouse.move(hoverBox.x + hoverBox.width / 2, hoverBox.y + hoverBox.height / 2);
   const tipText = await page.locator('#chart-view .chart-tooltip').innerText();
-  check('悬停显示十字光标、XY坐标与高亮城市', await page.locator('#chart-view #chart-crosshair').getAttribute('visibility') === 'visible' && await page.locator('#chart-view #chart-crosshair-y').getAttribute('visibility') === 'visible' && await page.locator('#chart-view .chart-tooltip').isVisible() && tipText.includes('悬停：') && /\(\s*[\d.]+\s*,\s*[\d.]+\s*\)/.test(tipText) && await page.locator('#chart-view .chart-svg .chart-line-active').count() === 1 && await page.locator('#chart-view .chart-legend-active').count() === 1);
+  check('悬停显示十字光标、XY坐标与高亮城市', await page.locator('#chart-view #chart-crosshair').getAttribute('visibility') === 'visible' && await page.locator('#chart-view #chart-crosshair-y').getAttribute('visibility') === 'visible' && await page.locator('#chart-view .chart-tooltip').isVisible() && tipText.includes('悬停：') && /[（(]\s*[\d.]+\s*,\s*[\d.]+\s*[）)]/.test(tipText) && await page.locator('#chart-view .chart-svg .chart-line-active').count() === 1 && await page.locator('#chart-view .chart-legend-active').count() === 1);
   await page.mouse.move(0, 0);
   check('移出图表隐藏十字光标、高亮与提示', await page.locator('#chart-view #chart-crosshair').getAttribute('visibility') === 'hidden' && await page.locator('#chart-view #chart-crosshair-y').getAttribute('visibility') === 'hidden' && await page.locator('#chart-view .chart-svg .chart-line-active').count() === 0 && await page.locator('#chart-view .chart-legend-active').count() === 0 && await page.locator('#chart-view .chart-tooltip').isHidden());
   check('折线图图例在表格板块内且居中放大', await page.locator('.table-scroll #chart-view .chart-legend').count() === 1 && await page.locator('#chart-view .chart-legend').evaluate(el => getComputedStyle(el).justifyContent === 'center' && parseFloat(getComputedStyle(el).fontSize) >= 14));
@@ -184,12 +184,15 @@ async function checkInterface(page, out) {
   await page.locator('#dynamic-colors').check();
   check('动态对比色使用hsl颜色', (await page.locator('#chart-view .chart-svg polyline').first().getAttribute('stroke') || '').startsWith('hsl('));
   await page.locator('#dynamic-colors').uncheck();
-  await page.locator('#clear-selection').click();
-  check('折线图最多10条曲线', await page.locator('#chart-view .chart-svg polyline').count() <= 10);
   await page.locator('[data-theme-option="dark"]').click();
   check('暗色主题切换生效', await page.locator('html').getAttribute('data-theme') === 'dark' && await page.locator('[data-theme-option="dark"]').getAttribute('aria-pressed') === 'true');
   check('暗色折线图使用高对比配色并绘制数据点', await page.locator('#chart-view .chart-svg circle.chart-dot').count() > 0 && await page.locator('#chart-view .chart-svg polyline').first().getAttribute('stroke') !== '#245b91');
   await page.locator('[data-theme-option="light"]').click();
+  await page.locator('#clear-selection').click();
+  await km.fill('');
+  check('折线图最多10条曲线', await page.locator('#chart-view .chart-svg polyline').count() === 10);
   await page.locator('[data-view-mode="table"]').click();
   return {passed:checks.length,checks};
 }
+
+module.exports = checkInterface;

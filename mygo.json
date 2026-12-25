@@ -1,0 +1,19 @@
+{
+  "name": "里程票价查询",
+  "slug": "metro-fare",
+  "identifier": "com.metrofare.app",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "buildCommand": "node scripts/web.mjs",
+  "frontendDist": "release/web",
+  "icon": "resources/icon.png",
+  "windows": {
+    "icon": "resources/icon.ico",
+    "displayName": "里程票价查询",
+    "installDirName": "metro-fare"
+  },
+  "android": {
+    "minSdk": 26,
+    "versionCode": 1
+  }
+}

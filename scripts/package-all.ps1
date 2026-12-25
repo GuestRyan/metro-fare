@@ -1,9 +1,9 @@
-<#
+﻿<#
 .SYNOPSIS
   一键打包 Windows exe + Android APK。
 
 .DESCRIPTION
-  生成离线查询页，再按选择编译桌面端和安卓端，产物放在 release。
+  先生成离线查询页，再按选择调用 Go + MyGo 编译桌面端和安卓端，产物发布到 release 目录。
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\package-all.ps1
@@ -32,15 +32,15 @@ if ($DesktopOnly) { $SkipAndroid = $true }
 
 if (-not $SkipWindows) {
   Step 'Windows 桌面端'
-  $args = @('scripts/desktop.mjs', 'build')
-  if ($Installer) { $args += '--installer' }
-  & node @args
+  $desktopArgs = @('scripts/desktop.mjs', 'build')
+  if ($Installer) { $desktopArgs += '--installer' }
+  & node @desktopArgs
   if ($LASTEXITCODE -ne 0) { throw "桌面端构建失败（退出码 $LASTEXITCODE）" }
 }
 
 if (-not $SkipAndroid) {
   Step 'Android APK'
-  & node scripts/android.mjs build --apk --target aarch64
+  & node scripts/android.mjs build
   if ($LASTEXITCODE -ne 0) { throw "安卓端构建失败（退出码 $LASTEXITCODE）" }
 }
 

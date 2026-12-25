@@ -8,22 +8,19 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "tauri": "tauri",
     "web": "node scripts/web.mjs",
     "web:dev": "node scripts/web.mjs --serve",
     "desktop:dev": "node scripts/desktop.mjs dev",
     "desktop:build": "node scripts/desktop.mjs build",
     "desktop:installer": "node scripts/desktop.mjs build --installer",
-    "android:init": "node scripts/android.mjs init",
     "android:dev": "node scripts/android.mjs dev",
-    "android:build": "node scripts/android.mjs build --apk --target aarch64",
+    "android:build": "node scripts/android.mjs build",
     "android:doctor": "node scripts/android.mjs doctor",
+    "doctor": "go tool mygo doctor",
     "package": "powershell -ExecutionPolicy Bypass -File scripts/package-all.ps1",
     "test": "node --test tests/fare-engine.test.cjs",
+    "go:test": "go test ./...",
     "data:prepare": "node scripts/prepare-data.mjs",
     "data:export": "node scripts/export-data.mjs"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "2.11.4"
   }
 }

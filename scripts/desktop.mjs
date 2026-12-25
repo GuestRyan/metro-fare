@@ -1,45 +1,57 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { root, execute, buildEnvironment, publishArtifact } from './runtime.mjs';
 
 try {
   const [command = 'dev', ...args] = process.argv.slice(2);
-  if (!['dev', 'build'].includes(command)) throw new Error('用法：node scripts/desktop.mjs dev|build [--installer]');
+  if (!['dev', 'build'].includes(command)) {
+    throw new Error('用法：node scripts/desktop.mjs dev|build [--installer]');
+  }
   const installer = args.includes('--installer');
-  const cliArgs = args.filter(value => value !== '--installer');
+  const extraArgs = args.filter((value) => value !== '--installer');
   const env = buildEnvironment();
-  if (process.platform === 'win32') {
-    const temp = path.join(root, 'build/tauri/tmp');
-    mkdirSync(temp, { recursive: true });
-    env.TEMP = env.TMP = temp;
-  }
-  if (!installer && command === 'build') {
-    const separator = cliArgs.indexOf('--');
-    if (separator < 0) cliArgs.push('--no-bundle');
-    else cliArgs.splice(separator, 0, '--no-bundle');
-  }
-  execute(process.execPath, [path.join(root, 'node_modules/@tauri-apps/cli/tauri.js'), command, ...cliArgs],
-    { env, cwd: command === 'dev' ? root : path.join(root, 'src-tauri') });
+  const config = JSON.parse(readFileSync(path.join(root, 'mygo.json'), 'utf8'));
+  const version = config.version || JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+  const appName = config.windows?.displayName || config.name || '里程票价查询';
+  const slug = config.slug || 'metro-fare';
+
+  const mygoArgs = command === 'dev'
+    ? ['tool', 'mygo', 'dev', ...extraArgs]
+    : ['tool', 'mygo', 'build', '-platform', 'windows/amd64', ...(installer ? [] : ['-skip-installer']), ...extraArgs];
+
+  const startedAt = Date.now();
+  execute('go', mygoArgs, { env, cwd: root });
+  const elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(2);
+
   if (command === 'build') {
-    const version = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
-    const output = path.join(root, 'release/windows');
-    const target = path.join(root, 'src-tauri/target/release');
-    const exe = path.join(target, 'metro-fare.exe');
+    const targetDir = path.join(root, 'dist/windows-amd64');
+    const exeName = appName + '.exe';
+    const exe = path.join(targetDir, exeName);
     if (!existsSync(exe)) throw new Error('没有找到编译后的程序：' + exe);
-    const info = publishArtifact(exe, path.join(output, '里程票价查询.exe'), '里程票价查询 ' + version + '\n');
-    // GNU 工具链的程序还需要同目录的 WebView2Loader.dll，不能只复制 exe。
-    for (const file of readdirSync(target).filter(file => file.toLowerCase().endsWith('.dll'))) {
-      copyFileSync(path.join(target, file), path.join(output, file));
-    }
+    const outputDir = path.join(root, 'release/windows');
+    const info = publishArtifact(
+      exe,
+      path.join(outputDir, '里程票价查询.exe'),
+      '里程票价查询 ' + version + '\n',
+    );
     if (installer) {
-      const dir = path.join(target, 'bundle/nsis');
-      const setup = readdirSync(dir).find(name => name.endsWith('-setup.exe'));
-      if (!setup) throw new Error('没有找到 NSIS 安装包');
-      publishArtifact(path.join(dir, setup), path.join(output, setup), '里程票价查询 ' + version + '\n');
+      const expectedPrefix = slug + '-setup-' + version + '-';
+      const setup = readdirSync(targetDir).find((name) =>
+        name.toLowerCase().endsWith('.exe')
+        && (name.startsWith(expectedPrefix) || /-setup.*\.exe$/i.test(name)));
+      if (!setup) throw new Error('没有找到 NSIS 安装包（预期位于 ' + targetDir + '）');
+      const setupInfo = publishArtifact(
+        path.join(targetDir, setup),
+        path.join(outputDir, setup),
+        '里程票价查询 安装包 ' + version + '\n',
+      );
+      console.log('已发布安装包 ' + setup + '，' + setupInfo.size + ' 字节，sha256 ' + setupInfo.digest.slice(0, 16) + '…');
     }
-    console.log('已发布里程票价查询 ' + version + '，' + info.size + ' 字节');
+    console.log('已发布里程票价查询 ' + version + '（'
+      + (info.size / 1024 / 1024).toFixed(2) + ' MB，' + info.size + ' 字节，sha256 '
+      + info.digest.slice(0, 16) + '…，耗时 ' + elapsedSeconds + ' 秒）');
   }
 } catch (error) {
-  console.error(error.message);
+  console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
 }
