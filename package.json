@@ -1,6 +1,7 @@
 {
   "name": "metro-fare",
   "version": "1.0.0",
+  "license": "AGPL-3.0-only",
   "private": true,
   "description": "输入里程查询普通轨道交通票价，支持单城查询、多城对比与来源核查",
   "engines": {

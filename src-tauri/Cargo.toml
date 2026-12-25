@@ -4,7 +4,7 @@ version = "1.0.0"
 edition = "2021"
 rust-version = "1.77"
 description = "全国城市轨道交通票价对比"
-license = "UNLICENSED"
+license = "AGPL-3.0-only"
 
 [lib]
 name = "metro_fare_lib"
