@@ -15,7 +15,7 @@ import (
 const (
 	appName    = "里程票价查询"
 	appTitle   = "城市轨道交通票价查询软件"
-	appVersion = "1.0.0"
+	appVersion = "1.1.0"
 )
 
 // AppInfo describes the running native application shell.
@@ -118,7 +118,7 @@ func main() {
 			Height:          900,
 			MinWidth:        390,
 			MinHeight:       600,
-			BackgroundColor: "#12161d",
+			BackgroundColor: "#0b0f17",
 		})
 
 		page := win.Page()

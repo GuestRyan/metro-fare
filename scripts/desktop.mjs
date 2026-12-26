@@ -28,7 +28,7 @@ try {
     const exeName = appName + '.exe';
     const exe = path.join(targetDir, exeName);
     if (!existsSync(exe)) throw new Error('没有找到编译后的程序：' + exe);
-    const outputDir = path.join(root, 'release/windows');
+    const outputDir = path.join(root, 'release');
     const info = publishArtifact(
       exe,
       path.join(outputDir, '地铁票价.exe'),
@@ -47,7 +47,7 @@ try {
       );
       console.log('已发布安装包 ' + setup + '，' + setupInfo.size + ' 字节，sha256 ' + setupInfo.digest.slice(0, 16) + '…');
     }
-    console.log('已发布 release/windows/地铁票价.exe（'
+    console.log('已发布 release/地铁票价.exe（'
       + (info.size / 1024 / 1024).toFixed(2) + ' MB，' + info.size + ' 字节，sha256 '
       + info.digest.slice(0, 16) + '…，耗时 ' + elapsedSeconds + ' 秒）');
   }

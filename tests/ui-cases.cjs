@@ -14,7 +14,17 @@ async function checkInterface(page, out) {
   check('矩阵表头覆盖 2–10 元及规则列', (await page.locator('#fare-table thead').innerText()).includes('2 元') && (await page.locator('#fare-table thead').innerText()).includes('10 元') && (await page.locator('#fare-table thead').innerText()).includes('规则要点'));
   check('默认暗色主题', await page.locator('html').getAttribute('data-theme') === 'dark' && await page.locator('[data-theme-option="dark"]').getAttribute('aria-pressed') === 'true');
   check('票价刻度默认 1 元', await page.locator('#matrix-step').inputValue() === '1');
-  check('矩阵全部46城含上海两版与天津站数计价', await page.locator('#fare-rows tr').count() === 46 && (await page.locator('#fare-rows').innerText()).includes('上海（涨价后）') && (await page.locator('#fare-rows').innerText()).includes('站数计价'));
+  check('矩阵全部46城含上海两版与天津站数计价', await page.locator('#fare-rows tr').count() === 46 && (await page.locator('#fare-rows').innerText()).includes('上海·旧') && (await page.locator('#fare-rows').innerText()).includes('站数计价'));
+  await page.locator('[data-matrix-sort="fare:2"]').click();
+  check('矩阵2元列首次点击降序且天津沉底', await page.locator('#fare-table thead th').nth(1).getAttribute('aria-sort') === 'descending' && (await page.locator('#fare-rows tr').last().innerText()).includes('天津'));
+  await page.locator('[data-matrix-sort="fare:2"]').click();
+  check('矩阵2元列二次点击升序且天津沉底', await page.locator('#fare-table thead th').nth(1).getAttribute('aria-sort') === 'ascending' && (await page.locator('#fare-rows tr').last().innerText()).includes('天津'));
+  await page.locator('[data-matrix-sort="fare:2"]').click();
+  check('矩阵2元列三次点击恢复默认排序', await page.locator('#fare-table thead th').nth(1).getAttribute('aria-sort') === 'none');
+  await page.locator('[data-matrix-sort="max"]').click();
+  check('矩阵最高票价列排序生效且天津沉底', await page.locator('#fare-table thead th.matrix-max-col').getAttribute('aria-sort') === 'descending' && (await page.locator('#fare-rows tr').last().innerText()).includes('天津'));
+  await page.locator('[data-matrix-sort="max"]').click();
+  await page.locator('[data-matrix-sort="max"]').click();
   await page.locator('#matrix-min').fill('5');
   await page.locator('#matrix-max').fill('7');
   await page.locator('#matrix-max').dispatchEvent('change');
@@ -62,10 +72,16 @@ async function checkInterface(page, out) {
   await page.getByRole('radio',{name:'上海',exact:true}).check();
   check('未填里程仅选择城市仍显示矩阵', await page.locator('#query-tutorial').isHidden() && await page.locator('#matrix-note').isVisible() && await page.locator('#fare-rows tr').count() === 1 && await page.locator('#rule-detail').isHidden());
   await km.fill('16');
-  check('上海16公里4元', (await page.locator('#fare-rows .fare-number').innerText()) === '4' && await page.locator('#query-tutorial').isHidden());
+  check('上海16公里6元', (await page.locator('#fare-rows .fare-number').innerText()) === '6' && await page.locator('#query-tutorial').isHidden());
   await shot('02-single.png');
   await km.fill('16.01');
-  check('上海跨档5元', (await page.locator('#fare-rows .fare-number').innerText()) === '5');
+  check('上海跨档7元', (await page.locator('#fare-rows .fare-number').innerText()) === '7');
+  await page.getByRole('radio',{name:'上海·旧',exact:true}).check();
+  await km.fill('16');
+  check('上海·旧16公里4元', (await page.locator('#fare-rows .fare-number').innerText()) === '4');
+  await km.fill('16.01');
+  check('上海·旧跨档5元', (await page.locator('#fare-rows .fare-number').innerText()) === '5');
+  await page.getByRole('radio',{name:'上海',exact:true}).check();
   await km.fill('');
   check('清空里程回矩阵', await page.locator('#query-tutorial').isHidden() && await page.locator('#matrix-note').isVisible() && await page.locator('#fare-rows tr').count() >= 1 && await page.locator('#distance-error').isHidden());
   for (const input of ['-1', '1e2', '0', '500.01', '1.234']) {
@@ -100,11 +116,16 @@ async function checkInterface(page, out) {
   check('城市搜索筛出含南城市（5城）', await page.locator('#city-list label').count() === 5 && (await page.locator('#city-list').innerText()).includes('南京'));
   await page.locator('#city-search').fill('上海 天津');
   check('多关键词筛选上海两版与天津', await page.locator('#city-list label').count() === 3
-    && (await page.locator('#city-list').innerText()).includes('上海（涨价后）'));
+    && (await page.locator('#city-list').innerText()).includes('上海·旧'));
   await page.locator('#city-search').fill('');
   await page.locator('#sort').selectOption('name');
   check('按名称排序', JSON.stringify((await getRows()).map(r=>r[0])) === JSON.stringify(['北京','南京','沈阳']));
+  await page.locator('[data-fare-sort="fare"]').first().click();
+  check('表头点击按票价升序', JSON.stringify(await getRows()) === JSON.stringify([['沈阳','7','0'],['北京','9','2'],['南京','11','4']]));
+  await page.locator('[data-fare-sort="fare"]').first().click();
+  check('表头再次点击按票价降序', JSON.stringify(await getRows()) === JSON.stringify([['南京','11','4'],['北京','9','2'],['沈阳','7','0']]));
   await page.locator('#sort').selectOption('fare');
+  check('滑动胶囊指示器已初始化', await page.locator('.topbar nav .seg-indicator').count() === 1 && await page.locator('.theme-switch .seg-indicator').count() === 1 && await page.locator('[data-seg-group="view"] .seg-indicator').count() === 1);
   await page.getByRole('button',{name:'数据来源',exact:true}).click();
   check('来源表无超链接', await page.locator('#source-rows a').count() === 0);
   await page.locator('#source-search').fill('checkedon');

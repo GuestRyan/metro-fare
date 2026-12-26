@@ -14,7 +14,6 @@ build/
 # 用 `/release/*` 忽略内容而保留父目录，才能用 `!` 把 release/README.md 纳回版本管理。
 /release/*
 !/release/README.md
-!/release/web/.gitkeep
 
 # 图标源图（中间产物）
 /icon-src.png

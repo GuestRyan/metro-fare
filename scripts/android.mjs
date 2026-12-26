@@ -3,7 +3,7 @@
  *
  *   node scripts/android.mjs doctor               检查 JDK / Android SDK / NDK 与 Go 工具链
  *   node scripts/android.mjs dev                  推送到设备或模拟器调试
- *   node scripts/android.mjs build                编译 arm64 APK 并发布到 release/android/
+ *   node scripts/android.mjs build                编译 arm64 APK 并发布到 release/
  *
  * 签名说明：
  *   MyGo 从 mygo.json 的 android.keystore 读取正式密钥路径，并从环境变量
@@ -215,10 +215,10 @@ try {
 
     const info = publishArtifact(
       apk,
-      path.join(root, 'release/android/地铁票价.apk'),
+      path.join(root, 'release/地铁票价.apk'),
       '地铁票价 ' + version + ' Android APK (' + platform + ')\n',
     );
-    console.log('已发布 release/android/地铁票价.apk（'
+    console.log('已发布 release/地铁票价.apk（'
       + (info.size / 1024 / 1024).toFixed(2) + ' MB，' + info.size + ' 字节，sha256 '
       + info.digest.slice(0, 16) + '…，耗时 ' + elapsedSeconds + ' 秒）');
   }

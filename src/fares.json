@@ -1,7 +1,7 @@
 {
   "meta": {
     "name": "城市轨道交通票价查询软件",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "checkedOn": "2026-10-07",
     "source": "从发改委或地铁公司官网获取",
     "inputFile": "地铁票价对比.csv",
@@ -117,8 +117,75 @@
       }
     },
     {
-      "id": "city-02",
+      "id": "city-46",
       "name": "上海",
+      "region": "华东",
+      "pricing": "distance",
+      "tiers": [
+        { "fare": 3, "upTo": 4 },
+        { "fare": 4, "upTo": 8 },
+        { "fare": 5, "upTo": 12 },
+        { "fare": 6, "upTo": 16 },
+        { "fare": 7, "upTo": 23 },
+        { "fare": 8, "upTo": 30 },
+        { "fare": 9, "upTo": 40 },
+        { "fare": 10, "upTo": 50 },
+        { "fare": 11, "upTo": 65 },
+        { "fare": 12, "upTo": 80 },
+        { "fare": 13, "upTo": 95 },
+        { "fare": 14, "upTo": 110 },
+        { "fare": 15, "upTo": 125 }
+      ],
+      "stepKm": 15,
+      "scope": "无1元、2元票档。按调整后的轨道交通票价，磁浮线、金山铁路、市域机场线及以后开通的市域线不在本次调整范围，另行计价，已排除在普通地铁口径外。",
+      "rule": "起乘价3元，起乘间距0–4公里；后续按4、4、4、7、7、10、10公里递增1元；50公里以上每15公里加1元。市域线票价保持不变。",
+      "note": "根据用户提供的《调整后的轨道交通票价》公告补录：起步价3元，起乘0–4公里，后续阶梯4、4、4、7、7、10、10公里，50公里以上每15公里加1元；超出125公里为按票制推算，不代表线路可达。原始CSV未收录本行。",
+      "audit": {
+        "status": "manual",
+        "label": "按调整公告手工补录",
+        "note": "原始CSV未收录本行；依据用户提供的公告截图补录，来源类型沿用统一口径，不表示已独立访问公告网页。"
+      },
+      "sources": [
+        {
+          "type": "从发改委或地铁公司官网获取",
+          "title": "调整后的轨道交通票价（用户提供公告图）",
+          "url": "https://m.shmetro.com/workspace/shmetrotest/viewcpxz.aspx?catalogId=1299&did=4053",
+          "checkedOn": "2026-11-23",
+          "access": "用户提供公告截图；未重新访问网页",
+          "excerpt": "起乘价3元，起乘间距0–4公里；后续4、4、4、7、7、10、10公里加1元；50公里以上每15公里加1元。",
+          "sha256": "0f75be3f16e3506d94363413a00e27e2258bcd3b2f06c468b8007af31943d975",
+          "snapshot": "用户提供公告图 image.png",
+          "row": 3
+        }
+      ],
+      "original": {
+        "row": 3,
+        "listedTiers": [
+          { "fare": 3, "upTo": 4 },
+          { "fare": 4, "upTo": 8 },
+          { "fare": 5, "upTo": 12 },
+          { "fare": 6, "upTo": 16 },
+          { "fare": 7, "upTo": 23 },
+          { "fare": 8, "upTo": 30 },
+          { "fare": 9, "upTo": 40 },
+          { "fare": 10, "upTo": 50 },
+          { "fare": 11, "upTo": 65 },
+          { "fare": 12, "upTo": 80 },
+          { "fare": 13, "upTo": 95 },
+          { "fare": 14, "upTo": 110 },
+          { "fare": 15, "upTo": 125 }
+        ],
+        "networkMaxFare": 15,
+        "policyCap": "",
+        "maxFareDistance": 125,
+        "maxStepKm": 15,
+        "effective": "2026年票价调整后（用户提供公告）",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "city-02",
+      "name": "上海·旧",
       "region": "华东",
       "pricing": "distance",
       "tiers": [
@@ -218,73 +285,6 @@
         "maxFareDistance": 126,
         "maxStepKm": 10,
         "effective": "市区线沿用 2005 年批复（沪交财〔2005〕527号），2024-2026 未调整",
-        "confidence": "high"
-      }
-    },
-    {
-      "id": "city-46",
-      "name": "上海（涨价后）",
-      "region": "华东",
-      "pricing": "distance",
-      "tiers": [
-        { "fare": 3, "upTo": 4 },
-        { "fare": 4, "upTo": 8 },
-        { "fare": 5, "upTo": 12 },
-        { "fare": 6, "upTo": 16 },
-        { "fare": 7, "upTo": 23 },
-        { "fare": 8, "upTo": 30 },
-        { "fare": 9, "upTo": 40 },
-        { "fare": 10, "upTo": 50 },
-        { "fare": 11, "upTo": 65 },
-        { "fare": 12, "upTo": 80 },
-        { "fare": 13, "upTo": 95 },
-        { "fare": 14, "upTo": 110 },
-        { "fare": 15, "upTo": 125 }
-      ],
-      "stepKm": 15,
-      "scope": "无1元、2元票档。按调整后的轨道交通票价，磁浮线、金山铁路、市域机场线及以后开通的市域线不在本次调整范围，另行计价，已排除在普通地铁口径外。",
-      "rule": "起乘价3元，起乘间距0–4公里；后续按4、4、4、7、7、10、10公里递增1元；50公里以上每15公里加1元。市域线票价保持不变。",
-      "note": "根据用户提供的《调整后的轨道交通票价》公告补录：起步价3元，起乘0–4公里，后续阶梯4、4、4、7、7、10、10公里，50公里以上每15公里加1元；超出125公里为按票制推算，不代表线路可达。原始CSV未收录本行。",
-      "audit": {
-        "status": "manual",
-        "label": "按调整公告手工补录",
-        "note": "原始CSV未收录本行；依据用户提供的公告截图补录，来源类型沿用统一口径，不表示已独立访问公告网页。"
-      },
-      "sources": [
-        {
-          "type": "从发改委或地铁公司官网获取",
-          "title": "调整后的轨道交通票价（用户提供公告图）",
-          "url": "https://m.shmetro.com/workspace/shmetrotest/viewcpxz.aspx?catalogId=1299&did=4053",
-          "checkedOn": "2026-11-23",
-          "access": "用户提供公告截图；未重新访问网页",
-          "excerpt": "起乘价3元，起乘间距0–4公里；后续4、4、4、7、7、10、10公里加1元；50公里以上每15公里加1元。",
-          "sha256": "0f75be3f16e3506d94363413a00e27e2258bcd3b2f06c468b8007af31943d975",
-          "snapshot": "用户提供公告图 image.png",
-          "row": 3
-        }
-      ],
-      "original": {
-        "row": 3,
-        "listedTiers": [
-          { "fare": 3, "upTo": 4 },
-          { "fare": 4, "upTo": 8 },
-          { "fare": 5, "upTo": 12 },
-          { "fare": 6, "upTo": 16 },
-          { "fare": 7, "upTo": 23 },
-          { "fare": 8, "upTo": 30 },
-          { "fare": 9, "upTo": 40 },
-          { "fare": 10, "upTo": 50 },
-          { "fare": 11, "upTo": 65 },
-          { "fare": 12, "upTo": 80 },
-          { "fare": 13, "upTo": 95 },
-          { "fare": 14, "upTo": 110 },
-          { "fare": 15, "upTo": 125 }
-        ],
-        "networkMaxFare": 15,
-        "policyCap": "",
-        "maxFareDistance": 125,
-        "maxStepKm": 15,
-        "effective": "2026年票价调整后（用户提供公告）",
         "confidence": "high"
       }
     },

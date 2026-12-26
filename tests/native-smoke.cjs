@@ -4,6 +4,7 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
+const pkg = require(path.join(root, 'package.json'));
 const buildDir = path.join(root, 'build');
 fs.mkdirSync(buildDir, { recursive: true });
 
@@ -96,8 +97,8 @@ async function main() {
 
     check('origin 为 mygo.localhost 或 localhost', /mygo\.localhost|localhost/.test(initial.url), initial.url);
     check('window.mygo.call 可用', initial.hasMygoCall === true, initial);
-    check('AppService.Info 返回 runtime=mygo 与 version=1.0.0',
-      initial.info && initial.info.runtime === 'mygo' && initial.info.version === '1.0.0', initial.info);
+    check('AppService.Info 返回 runtime=mygo 与当前版本号',
+      initial.info && initial.info.runtime === 'mygo' && initial.info.version === pkg.version, initial.info);
     check('矩阵默认渲染 46 座城市', initial.rows === 46, initial.rows);
 
     const km = page.getByRole('textbox', { name: '乘车里程（公里）', exact: true });
@@ -110,15 +111,21 @@ async function main() {
       (await page.locator('#fare-table thead').innerText()).includes('2 元')
       && (await page.locator('#fare-table thead').innerText()).includes('10 元')
       && (await page.locator('#fare-table thead').innerText()).includes('规则要点'));
-    check('矩阵包含上海（涨价后）与站数计价',
-      (await page.locator('#fare-rows').innerText()).includes('上海（涨价后）')
+    check('矩阵包含上海与上海·旧及站数计价',
+      (await page.locator('#fare-rows').innerText()).includes('上海·旧')
       && (await page.locator('#fare-rows').innerText()).includes('站数计价'));
+    await page.locator('[data-matrix-sort="max"]').click();
+    check('矩阵表头最高票价排序生效', await page.locator('#fare-table thead th.matrix-max-col').getAttribute('aria-sort') === 'descending');
+    await page.locator('[data-matrix-sort="max"]').click();
+    await page.locator('[data-matrix-sort="max"]').click();
 
-    // 2. Theme toggle
+    // 2. Theme toggle (View Transitions applies DOM mutation on the next frame)
     check('默认暗色主题', await page.locator('html').getAttribute('data-theme') === 'dark');
     await page.locator('[data-theme-option="light"]').click();
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', {}, { timeout: 2000 });
     check('切换到亮色主题', await page.locator('html').getAttribute('data-theme') === 'light');
     await page.locator('[data-theme-option="dark"]').click();
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark', {}, { timeout: 2000 });
     check('切回暗色主题', await page.locator('html').getAttribute('data-theme') === 'dark');
 
     // 3. City groups (save / load / rename / delete)
@@ -180,9 +187,9 @@ async function main() {
     await page.getByRole('radio', { name: '单城查询', exact: true }).check();
     await page.getByRole('radio', { name: '上海', exact: true }).check();
     await km.fill('16');
-    check('单城上海 16 公里 = 4 元', (await page.locator('#fare-rows .fare-number').innerText()) === '4');
+    check('单城上海 16 公里 = 6 元', (await page.locator('#fare-rows .fare-number').innerText()) === '6');
     await km.fill('16.01');
-    check('单城上海 16.01 公里 = 5 元', (await page.locator('#fare-rows .fare-number').innerText()) === '5');
+    check('单城上海 16.01 公里 = 7 元', (await page.locator('#fare-rows .fare-number').innerText()) === '7');
     await page.getByRole('radio', { name: '多城对比', exact: true }).check();
     await page.locator('#clear-selection').click();
     await km.fill('76.01');

@@ -8,10 +8,36 @@
   ];
   const byId = new Map(cities.map(city => [city.id, city]));
   const state = {
-    selected: new Set(), mode: 'multiple', distance: '', sort: 'fare', detail: null,
+    selected: new Set(), mode: 'multiple', distance: '', sort: 'fare', sortDir: 'asc',
+    matrixSort: { key: null, dir: null }, detail: null,
     matrixMin: 2, matrixMax: 10, matrixStep: 1, viewMode: 'table', theme: 'dark',
     kmScaleMode: 'proportional', kmStep: 10, maxSeries: 10, dynamicColors: false,
   };
+  const WAVE_DELAYS = [0, 50, 90, 120, 140];
+  let lastInputWasKeyboard = false;
+  window.addEventListener('keydown', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (['Tab', 'Enter', ' ', 'Escape', 'Home', 'End'].includes(event.key) || event.key.startsWith('Arrow')) {
+      lastInputWasKeyboard = true;
+    }
+  }, { capture: true, passive: true });
+  window.addEventListener('pointerdown', () => { lastInputWasKeyboard = false; }, { capture: true, passive: true });
+  const MOTION_KEY = 'metro-fare.motion';
+  function loadSavedMotion() {
+    try {
+      const saved = localStorage.getItem(MOTION_KEY);
+      return saved === 'full' || saved === 'subtle' || saved === 'off' ? saved : 'full';
+    } catch (error) {
+      return 'full';
+    }
+  }
+  document.documentElement.dataset.motion = loadSavedMotion();
+  function isReducedMotion() {
+    return (document.documentElement.dataset.motion || 'full') === 'off';
+  }
+  function isSubtleMotion() {
+    return document.documentElement.dataset.motion === 'subtle';
+  }
   let rows = [];
 
   function escapeHtml(value) {
@@ -60,31 +86,96 @@
     return '<span class="matrix-km">' + value.km + '</span><span class="matrix-unit">km</span>' + extra;
   }
 
+  const SORT_CHEVRON_SVG = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5L6 4.5L9 7.5"/></svg>';
+  const SORT_IDLE_SVG = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2L8.5 4.5M3.5 7.5L6 10L8.5 7.5"/></svg>';
+
+  function sortIcon(dir) {
+    return dir === 'asc' || dir === 'desc' ? SORT_CHEVRON_SVG : SORT_IDLE_SVG;
+  }
+
+  function ariaSortAttr(dir) {
+    return dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none';
+  }
+
+  function matrixSortButton(key, label) {
+    const active = state.matrixSort.key === key;
+    const dir = active ? state.matrixSort.dir : null;
+    return '<button type="button" class="th-sort' + (active ? ' is-sorted' : '') + '" data-matrix-sort="' + key + '">'
+      + '<span>' + label + '</span>'
+      + '<span class="sort-icon" data-dir="' + (dir || 'none') + '" aria-hidden="true">' + sortIcon(dir) + '</span>'
+      + '</button>';
+  }
+
   function matrixHeader() {
-    return '<tr><th class="matrix-city">城市</th>'
-      + matrixFares().map(fare => '<th>' + fare + ' 元</th>').join('')
-      + '<th>最高票价</th><th class="matrix-rule">规则要点</th></tr>';
+    const cityDir = state.matrixSort.key === 'city' ? state.matrixSort.dir : null;
+    const maxDir = state.matrixSort.key === 'max' ? state.matrixSort.dir : null;
+    return '<tr><th class="matrix-city" aria-sort="' + ariaSortAttr(cityDir) + '">' + matrixSortButton('city', '城市') + '</th>'
+      + matrixFares().map(fare => {
+        const key = 'fare:' + fare;
+        const dir = state.matrixSort.key === key ? state.matrixSort.dir : null;
+        return '<th aria-sort="' + ariaSortAttr(dir) + '">' + matrixSortButton(key, fare + ' 元') + '</th>';
+      }).join('')
+      + '<th class="matrix-max-col" aria-sort="' + ariaSortAttr(maxDir) + '">' + matrixSortButton('max', '最高票价') + '</th>'
+      + '<th class="matrix-rule">规则要点</th></tr>';
+  }
+
+  function sortMatrixCities(list) {
+    const { key, dir } = state.matrixSort;
+    if (!key || !dir) return list;
+    const copy = [...list];
+    const mult = dir === 'asc' ? 1 : -1;
+    if (key === 'city') {
+      return copy.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN') * mult);
+    }
+    const getValue = city => {
+      if (city.pricing === 'stations') return null;
+      if (key === 'max') return matrixMaxFare(city);
+      if (key.startsWith('fare:')) {
+        const val = matrixKm(city, Number(key.slice(5)));
+        return val ? val.km : null;
+      }
+      return null;
+    };
+    return copy.sort((a, b) => {
+      const av = getValue(a);
+      const bv = getValue(b);
+      if ((av == null) !== (bv == null)) return av == null ? 1 : -1;
+      if (av != null && av !== bv) return (av - bv) * mult;
+      return a.name.localeCompare(b.name, 'zh-CN');
+    });
   }
 
   function matrixRows() {
-    const list = state.selected.size
+    const base = state.selected.size
       ? [...state.selected].map(id => byId.get(id)).filter(Boolean)
       : cities;
+    const list = sortMatrixCities(base);
     return list.map(city => {
       const stationTag = city.pricing === 'stations' ? '<span class="matrix-tag">站数计价</span>' : '';
       const cells = matrixFares().map(fare => '<td>' + matrixCell(city, fare) + '</td>').join('');
       const max = matrixMaxFare(city);
       const maxText = max == null ? '–' : max + '<span class="matrix-unit"> 元</span>';
-      return '<tr class="matrix-row"><td class="matrix-city">' + escapeHtml(city.name) + stationTag + '</td>'
+      return '<tr class="matrix-row" data-row-id="' + escapeHtml(city.id) + '"><td class="matrix-city">' + escapeHtml(city.name) + stationTag + '</td>'
         + cells + '<td class="matrix-max">' + maxText + '</td>'
         + '<td class="matrix-rule">' + escapeHtml(city.rule) + '</td></tr>';
     }).join('') || '<tr><td colspan="' + (matrixFares().length + 3) + '">无匹配城市</td></tr>';
   }
 
+  function fareSortButton(key, label) {
+    const active = state.sort === key;
+    const dir = active ? state.sortDir : null;
+    return '<button type="button" class="th-sort' + (active ? ' is-sorted' : '') + '" data-fare-sort="' + key + '">'
+      + '<span>' + label + '</span>'
+      + '<span class="sort-icon" data-dir="' + (dir || 'none') + '" aria-hidden="true">' + sortIcon(dir) + '</span>'
+      + '</button>';
+  }
+
   function fareHeader() {
-    return '<tr><th scope="col">城市</th>'
-      + '<th scope="col">测算票价（元）</th>'
-      + '<th scope="col">与最低价相差（元）</th>'
+    const cityDir = state.sort === 'name' ? state.sortDir : null;
+    const fareDir = state.sort === 'fare' ? state.sortDir : null;
+    return '<tr><th scope="col" aria-sort="' + ariaSortAttr(cityDir) + '">' + fareSortButton('name', '城市') + '</th>'
+      + '<th scope="col" aria-sort="' + ariaSortAttr(fareDir) + '">' + fareSortButton('fare', '测算票价（元）') + '</th>'
+      + '<th scope="col" aria-sort="' + ariaSortAttr(fareDir) + '">' + fareSortButton('fare', '与最低价相差（元）') + '</th>'
       + '<th scope="col"><span class="sr-only">操作</span></th></tr>';
   }
 
@@ -119,7 +210,7 @@
     if (matrixMode) {
       const fares = matrixFares();
       const series = shown.filter(city => city.pricing !== 'stations').map((city, index) => ({
-        name: city.name, color: activeColors()[index % activeColors().length],
+        id: city.id, name: city.name, color: activeColors()[index % activeColors().length],
         points: fares.map(fare => {
           const value = matrixKm(city, fare);
           return value ? { x: fare, y: value.km } : null;
@@ -136,7 +227,7 @@
     }));
     const xValues = [...xs].sort((a, b) => a - b);
     const series = usable.map((city, index) => ({
-      name: city.name, color: activeColors()[index % activeColors().length],
+      id: city.id, name: city.name, color: activeColors()[index % activeColors().length],
       points: xValues.map(x => {
         const result = calculate(city, String(x));
         return result.kind === 'fare' ? { x, y: result.fare } : null;
@@ -145,17 +236,532 @@
     return { mode: 'fare', xLabel: '里程（公里）', yLabel: '票价（元）', series, skipped, stations, empty: !series.length, kmScaleMode: state.kmScaleMode, kmStep: state.kmStep };
   }
 
-  function renderChart(matrixMode) {
-    const data = buildChartData(matrixMode);
-    const allPoints = data.series.flatMap(series => series.points);
-    if (data.empty || !allPoints.length) {
-      $('#chart-view').innerHTML = '<p class="chart-note">所选城市不支持折线图（天津按站数计价，无法按里程换算）。</p>';
+  const animTokens = new WeakMap();
+  function replayClass(el, className) {
+    if (!el || isReducedMotion() || lastInputWasKeyboard) return;
+    const token = (animTokens.get(el) || 0) + 1;
+    animTokens.set(el, token);
+    el.classList.remove('is-entering-right', 'is-entering-left', className);
+    void el.offsetWidth;
+    el.classList.add(className);
+    const onEnd = event => {
+      if (event.target !== el) return;
+      el.removeEventListener('animationend', onEnd);
+      if (animTokens.get(el) === token) el.classList.remove(className);
+    };
+    el.addEventListener('animationend', onEnd);
+  }
+
+  function triggerFlash(el) {
+    replayClass(el, 'is-sync-flash');
+  }
+
+  function applyRowWave(tbody) {
+    if (!tbody || isReducedMotion() || lastInputWasKeyboard) return;
+    const trs = tbody.querySelectorAll('tr');
+    const limit = Math.min(trs.length, 16);
+    for (let i = 0; i < limit; i++) {
+      const tr = trs[i];
+      tr.style.animationDelay = Math.min(i * 18, 220) + 'ms';
+      tr.classList.add('row-enter');
+      tr.addEventListener('animationend', () => {
+        tr.classList.remove('row-enter');
+        tr.style.animationDelay = '';
+      }, { once: true });
+    }
+  }
+
+  function runWithFlip(tbody, mutate) {
+    if (!tbody || isReducedMotion() || lastInputWasKeyboard) {
+      mutate();
       return;
     }
-    const width = 900, height = 420;
-    const box = { left: 72, right: 22, top: 26, bottom: 58 };
-    const plotW = width - box.left - box.right;
-    const plotH = height - box.top - box.bottom;
+    const before = new Map();
+    tbody.querySelectorAll('tr[data-row-id]').forEach(tr => {
+      before.set(tr.dataset.rowId, tr.getBoundingClientRect().top);
+    });
+    mutate();
+    const moved = [];
+    tbody.querySelectorAll('tr[data-row-id]').forEach(tr => {
+      const prevTop = before.get(tr.dataset.rowId);
+      if (prevTop === undefined) return;
+      const dy = prevTop - tr.getBoundingClientRect().top;
+      if (Math.abs(dy) < 1) return;
+      tr.classList.remove('is-flipping');
+      tr.style.transform = 'translate3d(0, ' + dy.toFixed(1) + 'px, 0)';
+      moved.push(tr);
+    });
+    if (!moved.length) return;
+    void tbody.offsetHeight;
+    requestAnimationFrame(() => {
+      moved.forEach(tr => {
+        tr.classList.add('is-flipping');
+        tr.style.transform = 'translate3d(0, 0, 0)';
+        const cleanup = () => {
+          tr.classList.remove('is-flipping');
+          tr.style.transform = '';
+        };
+        tr.addEventListener('transitionend', event => {
+          if (event.propertyName === 'transform') cleanup();
+        }, { once: true });
+        setTimeout(cleanup, 400);
+      });
+    });
+  }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const CHART_W = 900;
+  const CHART_H = 420;
+  const CHART_BOX = { left: 72, right: 22, top: 26, bottom: 58 };
+  const CHART_PLOT_W = CHART_W - CHART_BOX.left - CHART_BOX.right;
+  const CHART_PLOT_H = CHART_H - CHART_BOX.top - CHART_BOX.bottom;
+
+  function makeSvgEl(tag, attrs) {
+    const el = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (const [key, val] of Object.entries(attrs)) {
+        el.setAttribute(key, String(val));
+      }
+    }
+    return el;
+  }
+
+  function cubicBezierY(t, p1x, p1y, p2x, p2y) {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    const cx = 3 * p1x;
+    const bx = 3 * (p2x - p1x) - cx;
+    const ax = 1 - cx - bx;
+    const cy = 3 * p1y;
+    const by = 3 * (p2y - p1y) - cy;
+    const ay = 1 - cy - by;
+    let u = t;
+    for (let i = 0; i < 6; i++) {
+      const xErr = ((ax * u + bx) * u + cx) * u - t;
+      const dx = (3 * ax * u + 2 * bx) * u + cx;
+      if (Math.abs(xErr) < 1e-6 || Math.abs(dx) < 1e-6) break;
+      u = Math.max(0, Math.min(1, u - xErr / dx));
+    }
+    return ((ay * u + by) * u + cy) * u;
+  }
+  const easeFluid = t => cubicBezierY(t, 0.22, 1, 0.36, 1);
+
+  function resamplePoints(pts, count) {
+    if (!pts.length || count <= 0) return [];
+    if (count === 1) return [{ x: pts[0].x, y: pts[0].y }];
+    if (pts.length === 1) return Array.from({ length: count }, () => ({ x: pts[0].x, y: pts[0].y }));
+    const cum = [0];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      cum.push(total);
+    }
+    if (total < 1e-6) return Array.from({ length: count }, () => ({ x: pts[0].x, y: pts[0].y }));
+    const out = [];
+    let seg = 0;
+    for (let i = 0; i < count; i++) {
+      const target = (i / (count - 1)) * total;
+      while (seg < cum.length - 2 && cum[seg + 1] < target) seg++;
+      const span = cum[seg + 1] - cum[seg];
+      const frac = span < 1e-6 ? 0 : (target - cum[seg]) / span;
+      out.push({
+        x: pts[seg].x + (pts[seg + 1].x - pts[seg].x) * frac,
+        y: pts[seg].y + (pts[seg + 1].y - pts[seg].y) * frac,
+      });
+    }
+    return out;
+  }
+
+  function pointsToStr(pts) {
+    return pts.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
+  }
+
+  function pointsToPathD(pts) {
+    if (!pts.length) return '';
+    return pts.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
+  }
+
+  function cancelSeriesDraw(entry) {
+    const line = entry.polyline;
+    line.classList.remove('is-drawing');
+    line.style.strokeDasharray = '';
+    line.style.strokeDashoffset = '';
+    line.style.animationDelay = '';
+    line.style.removeProperty('--line-len');
+    entry.dots.forEach(dot => {
+      dot.classList.remove('is-blooming');
+      dot.style.animationDelay = '';
+    });
+  }
+
+  function animateDotsBloom(dots, delayMs) {
+    if (isReducedMotion() || lastInputWasKeyboard || !dots || !dots.length) return;
+    const subtle = isSubtleMotion();
+    dots.forEach((dot, idx) => {
+      const dDelay = subtle ? 0 : Math.min(delayMs + (idx % 8) * 14, 340);
+      dot.style.animationDelay = dDelay + 'ms';
+      dot.classList.add('is-blooming');
+      const onDotEnd = event => {
+        if (event.target !== dot || event.animationName !== 'chart-dot-bloom') return;
+        dot.removeEventListener('animationend', onDotEnd);
+        dot.classList.remove('is-blooming');
+        dot.style.animationDelay = '';
+      };
+      dot.addEventListener('animationend', onDotEnd);
+    });
+  }
+
+  function animateSingleSeriesDraw(entry, delayMs, dots) {
+    if (isReducedMotion() || lastInputWasKeyboard) return;
+    const subtle = isSubtleMotion();
+    const line = entry.polyline;
+    cancelSeriesDraw(entry);
+    if (!subtle) {
+      let length = 1200;
+      try {
+        if (typeof line.getTotalLength === 'function') length = Math.max(1, Math.ceil(line.getTotalLength()));
+      } catch (error) { /* fallback length */ }
+      line.style.setProperty('--line-len', String(length));
+      line.style.strokeDasharray = String(length);
+      line.style.strokeDashoffset = String(length);
+      line.style.animationDelay = delayMs + 'ms';
+      void line.getBoundingClientRect();
+      line.classList.add('is-drawing');
+      const onEnd = event => {
+        if (event.target !== line || event.animationName !== 'chart-line-draw') return;
+        line.removeEventListener('animationend', onEnd);
+        line.classList.remove('is-drawing');
+        line.style.strokeDasharray = '';
+        line.style.strokeDashoffset = '';
+        line.style.animationDelay = '';
+        line.style.removeProperty('--line-len');
+      };
+      line.addEventListener('animationend', onEnd);
+    }
+    animateDotsBloom(dots || entry.dots, subtle ? 0 : delayMs + 100);
+  }
+
+  const chartCtrl = {
+    mounted: false,
+    mode: null,
+    morphRaf: 0,
+    hoveredIndex: -1,
+    viewState: null,
+    seriesMap: new Map(),
+    legendMap: new Map(),
+    yTickMap: new Map(),
+    xTickMap: new Map(),
+    els: null,
+  };
+
+  function cancelChartMorph() {
+    if (chartCtrl.morphRaf) {
+      cancelAnimationFrame(chartCtrl.morphRaf);
+      chartCtrl.morphRaf = 0;
+    }
+  }
+
+  function resetChartCtrl() {
+    cancelChartMorph();
+    chartCtrl.mounted = false;
+    chartCtrl.mode = null;
+    chartCtrl.hoveredIndex = -1;
+    chartCtrl.viewState = null;
+    chartCtrl.seriesMap.clear();
+    chartCtrl.legendMap.clear();
+    chartCtrl.yTickMap.clear();
+    chartCtrl.xTickMap.clear();
+    chartCtrl.els = null;
+  }
+
+  function setHoveredSeries(index) {
+    if (!chartCtrl.mounted || !chartCtrl.els) return;
+    const { svgEl, legendEl } = chartCtrl.els;
+    chartCtrl.hoveredIndex = index;
+    const active = index >= 0;
+    svgEl.classList.toggle('chart-hovering', active);
+    svgEl.querySelectorAll('.chart-line').forEach(line => {
+      line.classList.toggle('chart-line-active', active && Number(line.dataset.series) === index);
+    });
+    svgEl.querySelectorAll('.chart-dot').forEach(dot => {
+      dot.classList.toggle('chart-dot-active', active && Number(dot.dataset.series) === index);
+    });
+    legendEl.querySelectorAll('.chart-legend-item').forEach(item => {
+      item.classList.toggle('chart-legend-active', active && Number(item.dataset.series) === index);
+    });
+  }
+
+  function hideChartHover() {
+    if (!chartCtrl.mounted || !chartCtrl.els) return;
+    const { crosshair, crosshairY, dotsGroup, tooltip } = chartCtrl.els;
+    crosshair.setAttribute('visibility', 'hidden');
+    crosshairY.setAttribute('visibility', 'hidden');
+    crosshair.dataset.instant = 'true';
+    crosshairY.dataset.instant = 'true';
+    dotsGroup.innerHTML = '';
+    tooltip.hidden = true;
+    setHoveredSeries(-1);
+  }
+
+  function ensureChartShell(chartEl) {
+    if (chartCtrl.mounted && chartCtrl.els && chartEl.contains(chartCtrl.els.svgEl)) {
+      return chartCtrl.els;
+    }
+    resetChartCtrl();
+    chartEl.innerHTML = '';
+    const summaryEl = document.createElement('p');
+    summaryEl.className = 'chart-summary';
+    const svgEl = makeSvgEl('svg', {
+      class: 'chart-svg',
+      viewBox: '0 0 ' + CHART_W + ' ' + CHART_H,
+      role: 'img',
+      'aria-label': '折线图',
+    });
+    const gridGhostLayer = makeSvgEl('g', { class: 'chart-grid-ghost-layer' });
+    const yGridLayer = makeSvgEl('g', { class: 'chart-y-grid' });
+    const xGridLayer = makeSvgEl('g', { class: 'chart-x-grid' });
+    const axisLayer = makeSvgEl('g', { class: 'chart-axis-layer' });
+    axisLayer.appendChild(makeSvgEl('line', {
+      class: 'chart-axis',
+      x1: CHART_BOX.left, y1: CHART_BOX.top + CHART_PLOT_H,
+      x2: CHART_W - CHART_BOX.right, y2: CHART_BOX.top + CHART_PLOT_H,
+    }));
+    axisLayer.appendChild(makeSvgEl('line', {
+      class: 'chart-axis',
+      x1: CHART_BOX.left, y1: CHART_BOX.top,
+      x2: CHART_BOX.left, y2: CHART_BOX.top + CHART_PLOT_H,
+    }));
+    const xTitleEl = makeSvgEl('text', {
+      class: 'chart-label',
+      x: CHART_W - CHART_BOX.right,
+      y: CHART_H - 10,
+      'text-anchor': 'end',
+    });
+    const yTitleEl = makeSvgEl('text', {
+      class: 'chart-label',
+      transform: 'translate(16,' + (CHART_BOX.top + CHART_PLOT_H / 2) + ') rotate(-90)',
+      'text-anchor': 'middle',
+    });
+    axisLayer.appendChild(xTitleEl);
+    axisLayer.appendChild(yTitleEl);
+    const ghostLayer = makeSvgEl('g', { class: 'chart-ghost-layer' });
+    const seriesLayer = makeSvgEl('g', { class: 'chart-series-layer' });
+    const crosshair = makeSvgEl('line', {
+      class: 'chart-crosshair',
+      id: 'chart-crosshair',
+      visibility: 'hidden',
+      x1: 0, y1: CHART_BOX.top,
+      x2: 0, y2: CHART_BOX.top + CHART_PLOT_H,
+    });
+    crosshair.dataset.instant = 'true';
+    const crosshairY = makeSvgEl('line', {
+      class: 'chart-crosshair',
+      id: 'chart-crosshair-y',
+      visibility: 'hidden',
+      x1: CHART_BOX.left, y1: 0,
+      x2: CHART_W - CHART_BOX.right, y2: 0,
+    });
+    crosshairY.dataset.instant = 'true';
+    const dotsGroup = makeSvgEl('g', { id: 'chart-crosshair-dots' });
+    const hitbox = makeSvgEl('rect', {
+      class: 'chart-hitbox',
+      x: CHART_BOX.left, y: CHART_BOX.top,
+      width: CHART_PLOT_W, height: CHART_PLOT_H,
+      fill: 'transparent',
+    });
+    svgEl.append(gridGhostLayer, yGridLayer, xGridLayer, axisLayer, ghostLayer, seriesLayer, crosshair, crosshairY, dotsGroup, hitbox);
+
+    const legendEl = document.createElement('div');
+    legendEl.className = 'chart-legend';
+    const noteEl = document.createElement('p');
+    noteEl.className = 'chart-note';
+    noteEl.hidden = true;
+    const tooltip = document.createElement('div');
+    tooltip.className = 'chart-tooltip';
+    tooltip.hidden = true;
+    chartEl.append(summaryEl, svgEl, legendEl, noteEl, tooltip);
+
+    const fmtNum = n => Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+    hitbox.addEventListener('mousemove', event => {
+      const vs = chartCtrl.viewState;
+      if (!vs || !vs.allXs.length) return;
+      const rect = svgEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const vx = (event.clientX - rect.left) * CHART_W / rect.width;
+      const vxData = vs.xMin + (vx - CHART_BOX.left) / CHART_PLOT_W * (vs.xMax - vs.xMin);
+      let nearest = vs.allXs[0];
+      let best = Infinity;
+      vs.allXs.forEach(x => {
+        const delta = Math.abs(x - vxData);
+        if (delta < best) { best = delta; nearest = x; }
+      });
+      const px = vs.sx(nearest).toFixed(1);
+      const wasHiddenX = crosshair.getAttribute('visibility') === 'hidden';
+      if (wasHiddenX) crosshair.dataset.instant = 'true';
+      crosshair.style.transform = 'translate3d(' + px + 'px, 0, 0)';
+      crosshair.setAttribute('visibility', 'visible');
+      if (wasHiddenX) {
+        requestAnimationFrame(() => { crosshair.dataset.instant = 'false'; });
+      }
+      const lines = [vs.data.xLabel + '=' + fmtNum(nearest)];
+      let dots = '';
+      let hoveredIndex = -1;
+      let hoveredPoint = null;
+      let bestPoint = Infinity;
+      vs.data.series.forEach((series, seriesIndex) => {
+        const point = series.points.find(p => Math.abs(p.x - nearest) < 1e-6);
+        if (!point) return;
+        const cx = vs.sx(point.x);
+        const cy = vs.sy(point.y);
+        dots += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="5" fill="' + series.color + '" stroke="' + (state.theme === 'dark' ? '#0b0f17' : '#fff') + '" stroke-width="2"/>';
+        const screenX = rect.left + cx * rect.width / CHART_W;
+        const screenY = rect.top + cy * rect.height / CHART_H;
+        const distance = Math.hypot(event.clientX - screenX, event.clientY - screenY);
+        if (distance < bestPoint) { bestPoint = distance; hoveredIndex = seriesIndex; hoveredPoint = point; }
+        lines.push(series.name + '：' + fmtNum(point.y));
+      });
+      if (hoveredPoint) {
+        const hy = vs.sy(hoveredPoint.y).toFixed(1);
+        const wasHiddenY = crosshairY.getAttribute('visibility') === 'hidden';
+        if (wasHiddenY) crosshairY.dataset.instant = 'true';
+        crosshairY.style.transform = 'translate3d(0, ' + hy + 'px, 0)';
+        crosshairY.setAttribute('visibility', 'visible');
+        if (wasHiddenY) {
+          requestAnimationFrame(() => { crosshairY.dataset.instant = 'false'; });
+        }
+        lines.splice(1, 0, '悬停：' + vs.data.series[hoveredIndex].name + '（' + fmtNum(hoveredPoint.x) + ', ' + fmtNum(hoveredPoint.y) + '）');
+        setHoveredSeries(hoveredIndex);
+      } else {
+        crosshairY.setAttribute('visibility', 'hidden');
+        crosshairY.dataset.instant = 'true';
+        setHoveredSeries(-1);
+      }
+      dotsGroup.innerHTML = dots;
+      tooltip.textContent = lines.join('\n');
+      tooltip.hidden = false;
+      const area = chartEl.getBoundingClientRect();
+      const tipW = tooltip.offsetWidth || 156;
+      const tipH = tooltip.offsetHeight || 120;
+      const svgLeft = rect.left - area.left;
+      const svgTop = rect.top - area.top;
+      const svgRight = rect.right - area.left;
+      const svgBottom = rect.bottom - area.top;
+      const mouseX = event.clientX - area.left;
+      const mouseY = event.clientY - area.top;
+      let tx = mouseX + 14;
+      if (tx + tipW > svgRight - 8) tx = mouseX - tipW - 14;
+      tx = Math.max(svgLeft + 6, Math.min(tx, svgRight - tipW - 6));
+      let ty = mouseY - 12;
+      if (ty + tipH > svgBottom - 6) ty = mouseY - tipH - 12;
+      ty = Math.max(svgTop + 6, Math.min(ty, Math.max(svgTop + 6, svgBottom - tipH - 6)));
+      tooltip.style.transform = 'translate3d(' + tx.toFixed(1) + 'px, ' + ty.toFixed(1) + 'px, 0)';
+    });
+    hitbox.addEventListener('mouseleave', hideChartHover);
+
+    legendEl.addEventListener('mouseover', event => {
+      const item = event.target.closest('.chart-legend-item');
+      if (!item || !legendEl.contains(item)) return;
+      const idx = Number(item.dataset.series);
+      if (Number.isInteger(idx) && idx >= 0) setHoveredSeries(idx);
+    });
+    legendEl.addEventListener('mouseout', event => {
+      const item = event.target.closest('.chart-legend-item');
+      if (!item) return;
+      if (event.relatedTarget && item.contains(event.relatedTarget)) return;
+      setHoveredSeries(-1);
+    });
+
+    chartCtrl.mounted = true;
+    chartCtrl.els = {
+      chartEl, summaryEl, svgEl, gridGhostLayer, yGridLayer, xGridLayer,
+      xTitleEl, yTitleEl, ghostLayer, seriesLayer, crosshair, crosshairY,
+      dotsGroup, hitbox, legendEl, noteEl, tooltip,
+    };
+    return chartCtrl.els;
+  }
+
+  function tickKeyOf(v) {
+    return String(Math.round(v * 1e4) / 1e4);
+  }
+
+  function syncTicks(layer, ghostLayer, tickMap, values, axis, scaleFn, allowMotion) {
+    const nextKeys = new Set();
+    const isY = axis === 'y';
+    values.forEach(val => {
+      const key = tickKeyOf(val);
+      nextKeys.add(key);
+      const pos = scaleFn(val);
+      const labelText = isY
+        ? String(Math.round(val))
+        : (Number.isInteger(val) ? String(val) : String(Math.round(val * 100) / 100));
+      let entry = tickMap.get(key);
+      if (!entry) {
+        const g = makeSvgEl('g', { class: 'chart-tick-group' + (allowMotion ? ' chart-tick-enter' : ''), 'data-tick-key': key });
+        const line = isY
+          ? makeSvgEl('line', { class: 'chart-grid', x1: CHART_BOX.left, y1: 0, x2: CHART_W - CHART_BOX.right, y2: 0 })
+          : makeSvgEl('line', { class: 'chart-grid', x1: 0, y1: CHART_BOX.top, x2: 0, y2: CHART_BOX.top + CHART_PLOT_H });
+        const text = isY
+          ? makeSvgEl('text', { class: 'chart-label', x: CHART_BOX.left - 10, y: 4, 'text-anchor': 'end' })
+          : makeSvgEl('text', { class: 'chart-label', x: 0, y: CHART_BOX.top + CHART_PLOT_H + 20, 'text-anchor': 'middle' });
+        text.textContent = labelText;
+        g.append(line, text);
+        g.style.transform = isY ? 'translate3d(0, ' + pos.toFixed(1) + 'px, 0)' : 'translate3d(' + pos.toFixed(1) + 'px, 0, 0)';
+        if (allowMotion) {
+          g.addEventListener('animationend', () => g.classList.remove('chart-tick-enter'), { once: true });
+        }
+        layer.appendChild(g);
+        entry = { g, text, pos };
+        tickMap.set(key, entry);
+      } else {
+        entry.text.textContent = labelText;
+        if (Math.abs(entry.pos - pos) >= 0.2) {
+          entry.pos = pos;
+          entry.g.style.transform = isY ? 'translate3d(0, ' + pos.toFixed(1) + 'px, 0)' : 'translate3d(' + pos.toFixed(1) + 'px, 0, 0)';
+        }
+      }
+    });
+    for (const [key, entry] of [...tickMap.entries()]) {
+      if (nextKeys.has(key)) continue;
+      if (allowMotion) {
+        const ghost = isY
+          ? makeSvgEl('line', { class: 'chart-grid-ghost', x1: CHART_BOX.left, y1: entry.pos.toFixed(1), x2: CHART_W - CHART_BOX.right, y2: entry.pos.toFixed(1) })
+          : makeSvgEl('line', { class: 'chart-grid-ghost', x1: entry.pos.toFixed(1), y1: CHART_BOX.top, x2: entry.pos.toFixed(1), y2: CHART_BOX.top + CHART_PLOT_H });
+        ghostLayer.appendChild(ghost);
+        const drop = () => ghost.remove();
+        ghost.addEventListener('animationend', drop, { once: true });
+        setTimeout(drop, 240);
+      }
+      entry.g.remove();
+      tickMap.delete(key);
+    }
+  }
+
+  function renderChart(matrixMode, options = true) {
+    const opts = typeof options === 'boolean' ? { animate: options, firstReveal: options } : (options || {});
+    const allowAnimate = opts.animate !== false;
+    const data = buildChartData(matrixMode);
+    const allPoints = data.series.flatMap(series => series.points);
+    const chartEl = $('#chart-view');
+    if (data.empty || !allPoints.length) {
+      resetChartCtrl();
+      chartEl.innerHTML = '<p class="chart-note">所选城市不支持折线图（天津按站数计价，无法按里程换算）。</p>';
+      return;
+    }
+
+    const hadShell = chartCtrl.mounted && chartCtrl.els && chartEl.contains(chartCtrl.els.svgEl);
+    const els = ensureChartShell(chartEl);
+    const isFullEntrance = !hadShell || Boolean(opts.firstReveal) || chartCtrl.mode !== data.mode;
+    const modeChanged = hadShell && chartCtrl.mode !== data.mode;
+    chartCtrl.mode = data.mode;
+    const canMotion = allowAnimate && !isReducedMotion() && !lastInputWasKeyboard;
+    const subtle = isSubtleMotion();
+
+    cancelChartMorph();
+    if (modeChanged) {
+      els.ghostLayer.innerHTML = '';
+      els.gridGhostLayer.innerHTML = '';
+    }
+
     const xMin = Math.min(...allPoints.map(p => p.x));
     let xMax = Math.max(...allPoints.map(p => p.x));
     if (xMax === xMin) xMax = xMin + 1;
@@ -171,14 +777,6 @@
       yMax = yMaxRaw ? Math.ceil(yMaxRaw / 4) * 4 : 4;
       yTicks = [0, 1, 2, 3, 4].map(i => yMax * i / 4);
     }
-    const sx = x => box.left + (x - xMin) / (xMax - xMin) * plotW;
-    const sy = y => box.top + plotH - y / yMax * plotH;
-    let svg = '<svg class="chart-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="折线图">';
-    yTicks.forEach(y => {
-      const py = sy(y);
-      svg += '<line class="chart-grid" x1="' + box.left + '" y1="' + py + '" x2="' + (width - box.right) + '" y2="' + py + '"/>';
-      svg += '<text class="chart-label" x="' + (box.left - 10) + '" y="' + (py + 4) + '" text-anchor="end">' + Math.round(y) + '</text>';
-    });
     let xTicks;
     if (data.mode === 'matrix') {
       xTicks = matrixFares();
@@ -201,31 +799,157 @@
       for (let x = firstTick; x <= xMax + 1e-9; x += xStep) xTicks.push(Math.round(x * 1e6) / 1e6);
       if (!xTicks.length || xTicks[0] > xMin + 1e-9) xTicks.unshift(xMin);
     }
-    xTicks.forEach(x => {
-      const px = sx(x);
-      svg += '<line class="chart-grid" x1="' + px + '" y1="' + box.top + '" x2="' + px + '" y2="' + (box.top + plotH) + '"/>';
-      const xLabel = Number.isInteger(x) ? String(x) : String(Math.round(x * 100) / 100);
-      svg += '<text class="chart-label" x="' + px + '" y="' + (box.top + plotH + 20) + '" text-anchor="middle">' + xLabel + '</text>';
-    });
-    svg += '<line class="chart-axis" x1="' + box.left + '" y1="' + (box.top + plotH) + '" x2="' + (width - box.right) + '" y2="' + (box.top + plotH) + '"/>';
-    svg += '<line class="chart-axis" x1="' + box.left + '" y1="' + box.top + '" x2="' + box.left + '" y2="' + (box.top + plotH) + '"/>';
-    svg += '<text class="chart-label" x="' + (width - box.right) + '" y="' + (height - 10) + '" text-anchor="end">' + data.xLabel + '</text>';
-    svg += '<text class="chart-label" transform="translate(16,' + (box.top + plotH / 2) + ') rotate(-90)" text-anchor="middle">' + data.yLabel + '</text>';
-    data.series.forEach((series, seriesIndex) => {
-      const points = series.points.map(p => sx(p.x).toFixed(1) + ',' + sy(p.y).toFixed(1)).join(' ');
-      svg += '<polyline class="chart-line" data-series="' + seriesIndex + '" fill="none" stroke="' + series.color + '" stroke-width="2" stroke-linejoin="round" points="' + points + '"/>';
-      series.points.forEach(p => {
-        svg += '<circle class="chart-dot" data-series="' + seriesIndex + '" data-x="' + p.x + '" data-y="' + p.y + '" cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="3.5" fill="' + series.color + '"/>';
+    const sx = x => CHART_BOX.left + (x - xMin) / (xMax - xMin) * CHART_PLOT_W;
+    const sy = y => CHART_BOX.top + CHART_PLOT_H - y / yMax * CHART_PLOT_H;
+    const allXs = [...new Set(data.series.flatMap(series => series.points.map(p => p.x)))].sort((a, b) => a - b);
+
+    const tickMotion = canMotion && !isFullEntrance;
+    syncTicks(els.yGridLayer, els.gridGhostLayer, chartCtrl.yTickMap, yTicks, 'y', sy, tickMotion);
+    syncTicks(els.xGridLayer, els.gridGhostLayer, chartCtrl.xTickMap, xTicks, 'x', sx, tickMotion);
+    els.xTitleEl.textContent = data.xLabel;
+    els.yTitleEl.textContent = data.yLabel;
+
+    const nextIds = new Set(data.series.map(s => s.id || s.name));
+    for (const [cityId, entry] of [...chartCtrl.seriesMap.entries()]) {
+      if (nextIds.has(cityId)) continue;
+      if (canMotion && !isFullEntrance && entry.currentPoints.length > 1) {
+        const ghost = makeSvgEl('path', {
+          class: 'chart-line-ghost',
+          d: pointsToPathD(entry.currentPoints),
+          stroke: entry.color || 'currentColor',
+        });
+        els.ghostLayer.appendChild(ghost);
+        const drop = () => ghost.remove();
+        ghost.addEventListener('animationend', drop, { once: true });
+        setTimeout(drop, 260);
+      }
+      entry.group.remove();
+      chartCtrl.seriesMap.delete(cityId);
+    }
+    for (const [cityId, item] of [...chartCtrl.legendMap.entries()]) {
+      if (nextIds.has(cityId)) continue;
+      item.remove();
+      chartCtrl.legendMap.delete(cityId);
+    }
+
+    const morphTasks = [];
+    const newEntries = [];
+    const syncDotsToPoints = (entry, seriesIndex, series, targetPts, markNew) => {
+      const created = [];
+      while (entry.dots.length > targetPts.length) {
+        entry.dots.pop().remove();
+      }
+      targetPts.forEach((pt, idx) => {
+        const rawPt = series.points[idx];
+        let dot = entry.dots[idx];
+        if (!dot) {
+          dot = makeSvgEl('circle', {
+            class: 'chart-dot',
+            r: '3.5',
+            cx: pt.x.toFixed(1),
+            cy: pt.y.toFixed(1),
+            fill: series.color,
+            'data-series': seriesIndex,
+            'data-x': rawPt.x,
+            'data-y': rawPt.y,
+          });
+          entry.group.appendChild(dot);
+          entry.dots.push(dot);
+          if (markNew) created.push(dot);
+        } else {
+          dot.setAttribute('data-series', String(seriesIndex));
+          dot.setAttribute('data-x', String(rawPt.x));
+          dot.setAttribute('data-y', String(rawPt.y));
+          dot.setAttribute('fill', series.color);
+        }
       });
+      return created;
+    };
+
+    data.series.forEach((series, seriesIndex) => {
+      const cityId = series.id || series.name;
+      const targetPts = series.points.map(p => ({ x: sx(p.x), y: sy(p.y) }));
+      let entry = chartCtrl.seriesMap.get(cityId);
+      const isNew = !entry;
+      if (isNew) {
+        const group = makeSvgEl('g', { class: 'chart-series-group', 'data-city-id': cityId });
+        const polyline = makeSvgEl('polyline', {
+          class: 'chart-line',
+          'data-series': seriesIndex,
+          fill: 'none',
+          stroke: series.color,
+          'stroke-width': '2',
+          'stroke-linejoin': 'round',
+          points: pointsToStr(targetPts),
+        });
+        group.appendChild(polyline);
+        els.seriesLayer.appendChild(group);
+        entry = { group, polyline, dots: [], currentPoints: targetPts.map(p => ({ x: p.x, y: p.y })), color: series.color };
+        syncDotsToPoints(entry, seriesIndex, series, targetPts, false);
+        chartCtrl.seriesMap.set(cityId, entry);
+        newEntries.push(entry);
+      } else {
+        els.seriesLayer.appendChild(entry.group);
+        entry.color = series.color;
+        entry.polyline.setAttribute('data-series', String(seriesIndex));
+        entry.polyline.setAttribute('stroke', series.color);
+
+        const prevPts = entry.currentPoints;
+        const sameLen = prevPts.length === targetPts.length;
+        let changed = !sameLen;
+        if (!changed) {
+          for (let i = 0; i < targetPts.length; i++) {
+            if (Math.abs(prevPts[i].x - targetPts[i].x) >= 0.5 || Math.abs(prevPts[i].y - targetPts[i].y) >= 0.5) {
+              changed = true;
+              break;
+            }
+          }
+        }
+        if (changed && canMotion && !isFullEntrance && prevPts.length > 0 && targetPts.length > 0) {
+          cancelSeriesDraw(entry);
+          const count = Math.max(prevPts.length, targetPts.length, 2);
+          const fromLine = sameLen ? prevPts.map(p => ({ x: p.x, y: p.y })) : resamplePoints(prevPts, count);
+          const toLine = sameLen ? targetPts.map(p => ({ x: p.x, y: p.y })) : resamplePoints(targetPts, count);
+          const oldDotLen = entry.dots.length;
+          const dotFrom = targetPts.map((tp, idx) => {
+            if (idx < prevPts.length) return { x: prevPts[idx].x, y: prevPts[idx].y };
+            const mapped = prevPts.length === 1 ? prevPts[0] : resamplePoints(prevPts, targetPts.length)[idx];
+            return { x: mapped.x, y: mapped.y };
+          });
+          const createdDots = syncDotsToPoints(entry, seriesIndex, series, targetPts, true);
+          morphTasks.push({
+            entry, fromLine, toLine, targetPts, dotFrom, createdDots, hadNewDots: targetPts.length > oldDotLen,
+          });
+        } else {
+          if (changed || isFullEntrance) cancelSeriesDraw(entry);
+          entry.polyline.setAttribute('points', pointsToStr(targetPts));
+          entry.currentPoints = targetPts.map(p => ({ x: p.x, y: p.y }));
+          syncDotsToPoints(entry, seriesIndex, series, targetPts, false);
+          entry.dots.forEach((dot, idx) => {
+            dot.setAttribute('cx', targetPts[idx].x.toFixed(1));
+            dot.setAttribute('cy', targetPts[idx].y.toFixed(1));
+          });
+        }
+      }
+
+      let legendItem = chartCtrl.legendMap.get(cityId);
+      if (!legendItem) {
+        legendItem = document.createElement('span');
+        legendItem.className = 'chart-legend-item';
+        legendItem.dataset.cityId = cityId;
+        const swatch = document.createElement('i');
+        swatch.className = 'chart-swatch';
+        const labelNode = document.createTextNode(series.name);
+        legendItem.append(swatch, labelNode);
+        chartCtrl.legendMap.set(cityId, legendItem);
+      } else {
+        legendItem.lastChild.textContent = series.name;
+      }
+      legendItem.dataset.series = String(seriesIndex);
+      legendItem.firstChild.style.background = series.color;
+      els.legendEl.appendChild(legendItem);
     });
-    svg += '<line class="chart-crosshair" id="chart-crosshair" visibility="hidden" x1="' + box.left + '" y1="' + box.top + '" x2="' + box.left + '" y2="' + (box.top + plotH) + '"/>';
-    svg += '<line class="chart-crosshair" id="chart-crosshair-y" visibility="hidden" x1="' + box.left + '" y1="' + box.top + '" x2="' + (width - box.right) + '" y2="' + box.top + '"/>';
-    svg += '<g id="chart-crosshair-dots"></g>';
-    svg += '<rect class="chart-hitbox" x="' + box.left + '" y="' + box.top + '" width="' + plotW + '" height="' + plotH + '" fill="transparent"/>';
-    svg += '</svg>';
-    const legend = data.series.map((series, index) =>
-      '<span class="chart-legend-item" data-series="' + index + '"><i class="chart-swatch" style="background:' + series.color + '"></i>'
-      + escapeHtml(series.name) + '</span>').join('');
+
     const notes = [];
     if (data.stations.length) notes.push('未绘制：' + data.stations.join('、') + '（按站数计价，不能按里程换算）');
     if (data.skipped > 0) notes.push('仅绘制前 ' + chartSeriesLimit() + ' 座城市，其余 ' + data.skipped + ' 座请用表格查看');
@@ -234,97 +958,81 @@
       stepNote += state.kmScaleMode === 'absolute'
         ? '；里程轴为数值刻度（间隔 ' + state.kmStep + ' 公里）' : '；里程轴为比例刻度';
     }
-    $('#chart-view').innerHTML = '<p class="chart-summary">'
-      + escapeHtml(data.xLabel) + ' → ' + escapeHtml(data.yLabel)
-      + '，共 ' + data.series.length + ' 条曲线' + stepNote + '。</p>' + svg
-      + '<div class="chart-legend">' + legend + '</div>'
-      + (notes.length ? '<p class="chart-note">' + notes.map(escapeHtml).join('；') + '</p>' : '');
-    const chartEl = $('#chart-view');
-    const svgEl = chartEl.querySelector('.chart-svg');
-    const hitbox = svgEl.querySelector('.chart-hitbox');
-    const crosshair = svgEl.querySelector('#chart-crosshair');
-    const crosshairY = svgEl.querySelector('#chart-crosshair-y');
-    const dotsGroup = svgEl.querySelector('#chart-crosshair-dots');
-    const tooltip = document.createElement('div');
-    tooltip.className = 'chart-tooltip';
-    tooltip.hidden = true;
-    chartEl.appendChild(tooltip);
-    const allXs = [...new Set(data.series.flatMap(series => series.points.map(p => p.x)))].sort((a, b) => a - b);
-    const fmtNum = n => Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
-    hitbox.addEventListener('mousemove', event => {
-      const rect = svgEl.getBoundingClientRect();
-      const vx = (event.clientX - rect.left) * width / rect.width;
-      const vxData = xMin + (vx - box.left) / plotW * (xMax - xMin);
-      let nearest = allXs[0];
-      let best = Infinity;
-      allXs.forEach(x => {
-        const delta = Math.abs(x - vxData);
-        if (delta < best) { best = delta; nearest = x; }
-      });
-      const px = sx(nearest).toFixed(1);
-      crosshair.setAttribute('x1', px);
-      crosshair.setAttribute('x2', px);
-      crosshair.setAttribute('visibility', 'visible');
-      const lines = [data.xLabel + '=' + fmtNum(nearest)];
-      let dots = '';
-      let hoveredIndex = -1;
-      let hoveredPoint = null;
-      let bestPoint = Infinity;
-      const rectForHit = {left: rect.left, top: rect.top, width: rect.width, height: rect.height};
-      data.series.forEach((series, seriesIndex) => {
-        const point = series.points.find(p => Math.abs(p.x - nearest) < 1e-6);
-        if (!point) return;
-        const cx = sx(point.x);
-        const cy = sy(point.y);
-        dots += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="5" fill="' + series.color + '" stroke="' + (state.theme === 'dark' ? '#12161d' : '#fff') + '" stroke-width="2"/>';
-        const screenX = rectForHit.left + cx * rectForHit.width / width;
-        const screenY = rectForHit.top + cy * rectForHit.height / height;
-        const distance = Math.hypot(event.clientX - screenX, event.clientY - screenY);
-        if (distance < bestPoint) { bestPoint = distance; hoveredIndex = seriesIndex; hoveredPoint = point; }
-        lines.push(series.name + '：' + fmtNum(point.y));
-      });
-      if (hoveredPoint) {
-        const hy = sy(hoveredPoint.y).toFixed(1);
-        crosshairY.setAttribute('y1', hy);
-        crosshairY.setAttribute('y2', hy);
-        crosshairY.setAttribute('visibility', 'visible');
-        lines.splice(1, 0, '悬停：' + data.series[hoveredIndex].name + '（' + fmtNum(hoveredPoint.x) + ', ' + fmtNum(hoveredPoint.y) + '）');
-        svgEl.classList.add('chart-hovering');
-        svgEl.querySelectorAll('.chart-line').forEach(line => {
-          line.classList.toggle('chart-line-active', Number(line.dataset.series) === hoveredIndex);
-        });
-        chartEl.querySelectorAll('.chart-legend-item').forEach(item => {
-          item.classList.toggle('chart-legend-active', Number(item.dataset.series) === hoveredIndex);
+    els.summaryEl.textContent = data.xLabel + ' → ' + data.yLabel + '，共 ' + data.series.length + ' 条曲线' + stepNote + '。';
+    els.noteEl.textContent = notes.join('；');
+    els.noteEl.hidden = !notes.length;
+    chartCtrl.viewState = { data, sx, sy, xMin, xMax, allXs };
+    if (chartCtrl.hoveredIndex >= data.series.length) setHoveredSeries(-1);
+    else if (chartCtrl.hoveredIndex >= 0) setHoveredSeries(chartCtrl.hoveredIndex);
+    els.crosshair.setAttribute('visibility', 'hidden');
+    els.crosshairY.setAttribute('visibility', 'hidden');
+    els.crosshair.dataset.instant = 'true';
+    els.crosshairY.dataset.instant = 'true';
+    els.dotsGroup.innerHTML = '';
+    els.tooltip.hidden = true;
+
+    if (canMotion) {
+      if (isFullEntrance) {
+        data.series.forEach((series, idx) => {
+          const entry = chartCtrl.seriesMap.get(series.id || series.name);
+          if (entry) animateSingleSeriesDraw(entry, subtle ? 0 : Math.min(idx * 35, 240));
         });
       } else {
-        crosshairY.setAttribute('visibility', 'hidden');
-        svgEl.classList.remove('chart-hovering');
-        svgEl.querySelectorAll('.chart-line').forEach(line => line.classList.remove('chart-line-active'));
-        chartEl.querySelectorAll('.chart-legend-item').forEach(item => item.classList.remove('chart-legend-active'));
+        newEntries.forEach((entry, idx) => {
+          animateSingleSeriesDraw(entry, subtle ? 0 : Math.min(idx * 35, 140));
+        });
+        if (morphTasks.length) {
+          const duration = subtle ? 220 : 340;
+          const startedAt = performance.now();
+          const step = now => {
+            const rawT = Math.min(1, (now - startedAt) / duration);
+            const eased = easeFluid(rawT);
+            morphTasks.forEach(task => {
+              const curLine = rawT >= 1
+                ? task.targetPts
+                : task.fromLine.map((fp, i) => ({
+                  x: fp.x + (task.toLine[i].x - fp.x) * eased,
+                  y: fp.y + (task.toLine[i].y - fp.y) * eased,
+                }));
+              task.entry.polyline.setAttribute('points', pointsToStr(curLine));
+              task.entry.currentPoints = curLine.map(p => ({ x: p.x, y: p.y }));
+              task.entry.dots.forEach((dot, i) => {
+                const tp = task.targetPts[i];
+                if (!tp) return;
+                const fp = task.dotFrom[i] || tp;
+                const cx = rawT >= 1 ? tp.x : fp.x + (tp.x - fp.x) * eased;
+                const cy = rawT >= 1 ? tp.y : fp.y + (tp.y - fp.y) * eased;
+                dot.setAttribute('cx', cx.toFixed(1));
+                dot.setAttribute('cy', cy.toFixed(1));
+              });
+            });
+            if (rawT < 1) {
+              chartCtrl.morphRaf = requestAnimationFrame(step);
+            } else {
+              chartCtrl.morphRaf = 0;
+            }
+          };
+          morphTasks.forEach(task => {
+            if (task.hadNewDots && task.createdDots.length) {
+              animateDotsBloom(task.createdDots, 0);
+            }
+          });
+          chartCtrl.morphRaf = requestAnimationFrame(step);
+        }
       }
-      dotsGroup.innerHTML = dots;
-      tooltip.textContent = lines.join('\n');
-      const area = chartEl.getBoundingClientRect();
-      tooltip.style.left = Math.max(0, Math.min(event.clientX - area.left + 12, area.width - 150)) + 'px';
-      tooltip.style.top = Math.max(0, event.clientY - area.top - 8) + 'px';
-      tooltip.hidden = false;
-    });
-    hitbox.addEventListener('mouseleave', () => {
-      crosshair.setAttribute('visibility', 'hidden');
-      crosshairY.setAttribute('visibility', 'hidden');
-      svgEl.classList.remove('chart-hovering');
-      svgEl.querySelectorAll('.chart-line').forEach(line => line.classList.remove('chart-line-active'));
-      chartEl.querySelectorAll('.chart-legend-item').forEach(item => item.classList.remove('chart-legend-active'));
-      dotsGroup.innerHTML = '';
-      tooltip.hidden = true;
-    });
+    }
   }
 
-  function syncViewVisibility(matrixMode) {
+  let wasViewSwitchHidden = true;
+  function syncViewVisibility(matrixMode, options = {}) {
     const tableArea = $('#fare-table').closest('.table-scroll');
     const tableVisible = !tableArea.hidden;
-    $('#view-switch').hidden = !tableVisible;
+    const viewSwitchEl = $('#view-switch');
+    const justShown = wasViewSwitchHidden && tableVisible;
+    viewSwitchEl.hidden = !tableVisible;
+    wasViewSwitchHidden = !tableVisible;
     const chartMode = state.viewMode === 'chart' && tableVisible;
+    const chartWasHidden = $('#chart-view').hidden;
     $('#fare-table').hidden = chartMode;
     $('#chart-view').hidden = !chartMode;
     document.querySelectorAll('[data-view-mode]').forEach(button => {
@@ -332,7 +1040,18 @@
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', String(active));
     });
-    if (chartMode) renderChart(matrixMode);
+    if (chartMode) {
+      renderChart(matrixMode, {
+        animate: options.animateChart !== false,
+        firstReveal: chartWasHidden || Boolean(options.transitionView),
+      });
+    }
+    if (options.transitionView) {
+      replayClass(chartMode ? $('#chart-view') : $('#fare-table'), 'is-view-entering');
+    }
+    if (tableVisible && typeof updateViewSeg === 'function') {
+      updateViewSeg(justShown);
+    }
   }
 
   function visibleCities() {
@@ -370,7 +1089,7 @@
     const groups = loadGroups();
     $('#group-count').textContent = groups.length + ' 组';
     $('#group-list').innerHTML = groups.map((group, index) =>
-      '<div class="group-item">'
+      '<div class="group-item" style="animation-delay:' + WAVE_DELAYS[Math.min(index, WAVE_DELAYS.length - 1)] + 'ms">'
       + '<span class="group-name" title="' + escapeHtml(group.name) + '">' + escapeHtml(group.name) + '</span>'
       + '<span class="group-size">' + group.cityIds.length + ' 城</span>'
       + '<button type="button" class="group-load" data-group-action="load" data-index="' + index + '">载入</button>'
@@ -405,7 +1124,8 @@
     if (action === 'load') {
       state.selected = new Set(group.cityIds.filter(id => byId.has(id)));
       renderCities();
-      renderResults();
+      renderResults({ animateRows: true });
+      triggerFlash($('#selected-count'));
     } else if (action === 'rename') {
       const name = window.prompt('重命名城市组', group.name);
       if (name && name.trim()) { group.name = name.trim(); saveGroups(groups); renderGroups(); }
@@ -423,7 +1143,7 @@
     const isLowest = hasFare && row.fare === lowest;
     const fare = hasFare ? row.fare : '不适用';
     const difference = hasFare ? row.fare - lowest : '—';
-    return `<tr class="${(isLowest ? 'cheapest' : '')}">
+    return `<tr class="${(isLowest ? 'cheapest' : '')}" data-row-id="${escapeHtml(row.city.id)}">
       <td>${escapeHtml(row.city.name)}</td>
       <td class="fare-number">${fare}</td>
       <td>${difference}</td>
@@ -431,7 +1151,7 @@
     </tr>`;
   }
 
-  function renderResults() {
+  function renderResults(options = {}) {
     const parsed = parseDistance(state.distance);
     const missingDistance = state.distance.trim() === '';
     const matrixMode = missingDistance;
@@ -447,6 +1167,15 @@
     rows = matrixMode || parsed.error || showTutorial
       ? []
       : compare([...state.selected].map(id => byId.get(id)), state.distance, state.sort);
+    if (rows.length && state.sortDir === 'desc') {
+      if (state.sort === 'name') {
+        rows.reverse();
+      } else {
+        const valid = rows.filter(row => row.kind === 'fare').reverse();
+        const unsupported = rows.filter(row => row.kind !== 'fare');
+        rows = [...valid, ...unsupported];
+      }
+    }
     $('#export-csv').disabled = rows.length === 0;
     const empty = !showTutorial && !matrixMode && parsed.error ? '里程无效' : '';
     $('#empty-state').hidden = !empty;
@@ -466,20 +1195,23 @@
     const lowest = validRows.length ? Math.min(...validRows.map(row => row.fare)) : null;
     $('#fare-rows').innerHTML = matrixMode ? matrixRows()
       : rows.map(row => resultRow(row, lowest)).join('');
+    if (options.animateRows) applyRowWave($('#fare-rows'));
     if (matrixMode) state.detail = null;
     else if (!state.selected.has(state.detail)) state.detail = rows[0]?.city.id;
-    renderDetail();
-    syncViewVisibility(matrixMode);
+    renderDetail(Boolean(options.revealDetail));
+    syncViewVisibility(matrixMode, { animateChart: options.animateChart !== false });
   }
 
-  function renderDetail() {
+  function renderDetail(reveal = false) {
+    const panel = $('#rule-detail');
     const city = byId.get(state.detail);
-    $('#rule-detail').hidden = !city || rows.length === 0;
+    panel.hidden = !city || rows.length === 0;
     if (!city || !rows.length) return;
     const result = calculate(city, state.distance);
-    const tiers = city.tiers.map(tier => {
+    const tiers = city.tiers.map((tier, index) => {
       const active = result.kind === 'fare' && result.fare === tier.fare;
-      return '<span class="tier ' + (active ? 'active' : '') + '"><strong>'
+      const delay = WAVE_DELAYS[Math.min(index, WAVE_DELAYS.length - 1)];
+      return '<span class="tier ' + (active ? 'active' : '') + '" style="animation-delay:' + delay + 'ms"><strong>'
         + tier.fare + ' 元</strong>≤ ' + tier.upTo + ' 公里</span>';
     });
     if (city.pricing === 'distance') {
@@ -487,16 +1219,17 @@
       if (city.capFare != null) continuation = city.capFare + ' 元封顶';
       else if (city.stepKm) continuation = '后续每 ' + city.stepKm + ' 公里加 1 元';
       if (continuation) {
-        tiers.push('<span class="tier ' + (result.extended ? 'active' : '') + '">' + continuation + '</span>');
+        tiers.push('<span class="tier ' + (result.extended ? 'active' : '') + '" style="animation-delay:' + WAVE_DELAYS[WAVE_DELAYS.length - 1] + 'ms">' + continuation + '</span>');
       }
     }
-    $('#rule-detail').innerHTML = `<div class="rule-heading">
+    panel.innerHTML = `<div class="rule-heading">
       <h3 id="rule-title">${escapeHtml(city.name)}计价规则</h3>
       <button class="detail-button" data-source="${escapeHtml(city.id)}">来源详情</button>
     </div>
     <p class="rule-description">${escapeHtml(interval(result))}</p>
     <p>${escapeHtml(city.rule)}</p>
     <div class="tier-list">${tiers.join('')}</div>`;
+    if (reveal) replayClass(panel, 'is-revealing');
   }
 
   function sourceText(source) {
@@ -532,7 +1265,66 @@
     $('#source-dialog').showModal();
   }
 
-  applyTheme(state.theme);
+  const THEME_KEY = 'metro-fare.theme';
+  function loadSavedTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      return saved === 'light' || saved === 'dark' ? saved : state.theme;
+    } catch (error) {
+      return state.theme;
+    }
+  }
+  function setupSegIndicator(container, activeSelector, variant, onSync) {
+    if (!container) return () => {};
+    container.dataset.segReady = 'false';
+    const indicator = document.createElement('span');
+    indicator.className = 'seg-indicator' + (variant ? ' seg-indicator-' + variant : '');
+    indicator.setAttribute('aria-hidden', 'true');
+    indicator.dataset.instant = 'true';
+    container.prepend(indicator);
+    let initialized = false;
+    const sync = (forceInstant = false) => {
+      const active = container.querySelector(activeSelector);
+      if (!active || active.offsetWidth === 0) {
+        indicator.style.opacity = '0';
+        return;
+      }
+      const instant = forceInstant || !initialized || lastInputWasKeyboard || isReducedMotion();
+      indicator.dataset.instant = instant ? 'true' : 'false';
+      indicator.style.width = active.offsetWidth + 'px';
+      indicator.style.transform = 'translate3d(' + active.offsetLeft + 'px, 0, 0)';
+      indicator.style.opacity = '1';
+      container.dataset.segReady = 'true';
+      if (onSync) onSync(active);
+      if (instant) {
+        requestAnimationFrame(() => {
+          indicator.dataset.instant = 'false';
+        });
+      }
+      initialized = true;
+    };
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(() => sync(true));
+      ro.observe(container);
+    }
+    return sync;
+  }
+
+  function syncTopbarBeam(activeTab) {
+    const topbar = $('.topbar');
+    if (!topbar || !activeTab) return;
+    const barRect = topbar.getBoundingClientRect();
+    const tabRect = activeTab.getBoundingClientRect();
+    const beamX = tabRect.left - barRect.left + tabRect.width / 2;
+    topbar.style.setProperty('--mood-beam-x', beamX.toFixed(1) + 'px');
+  }
+
+  let updateNavSeg = () => {};
+  let updateThemeSeg = () => {};
+  let updateViewSeg = () => {};
+
+  document.documentElement.dataset.page = 'query';
+  applyTheme(loadSavedTheme(), false);
   $('#version').textContent = 'V' + FARE_DATA.meta.version;
   $('#source-date').textContent = '整理日期：' + FARE_DATA.meta.checkedOn;
   $('#distance').value = state.distance;
@@ -540,8 +1332,14 @@
   document.querySelector('input[name="mode"][value="' + state.mode + '"]').checked = true;
   renderCities();
   renderGroups();
-  renderResults();
+  renderResults({ animateRows: true });
   renderSources();
+  updateNavSeg = setupSegIndicator($('.topbar nav'), '.nav.active', 'primary', syncTopbarBeam);
+  updateThemeSeg = setupSegIndicator($('.theme-switch'), '.theme-tab.active', 'soft');
+  updateViewSeg = setupSegIndicator($('[data-seg-group="view"]'), '.view-tab.active', 'soft');
+  updateNavSeg(true);
+  updateThemeSeg(true);
+  updateViewSeg(true);
 
   function applyMatrixRange() {
     const min = Number($('#matrix-min').value);
@@ -559,6 +1357,10 @@
     state.matrixMin = min;
     state.matrixMax = max;
     state.matrixStep = step;
+    if (state.matrixSort.key && state.matrixSort.key.startsWith('fare:')) {
+      const sortedFare = Number(state.matrixSort.key.slice(5));
+      if (!matrixFares().includes(sortedFare)) state.matrixSort = { key: null, dir: null };
+    }
     renderResults();
   }
   ['#matrix-min', '#matrix-max', '#matrix-step'].forEach(selector => $(selector).addEventListener('change', applyMatrixRange));
@@ -579,22 +1381,89 @@
   $('#km-scale-mode').addEventListener('change', applyChartOptions);
   $('#km-step').addEventListener('change', applyChartOptions);
   $('#dynamic-colors').addEventListener('change', applyChartOptions);
-  function applyTheme(theme) {
+  let activeThemeTransition = null;
+  function applyTheme(theme, persist = false) {
     state.theme = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.theme = state.theme;
     document.documentElement.style.colorScheme = state.theme;
     $('meta[name="color-scheme"]').setAttribute('content', state.theme);
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, state.theme); } catch (error) { /* 存储不可用时仅保持当前会话 */ }
+    }
     document.querySelectorAll('[data-theme-option]').forEach(button => {
       const active = button.dataset.themeOption === state.theme;
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', String(active));
     });
-    if (state.viewMode === 'chart') syncViewVisibility(state.distance.trim() === '');
+    updateThemeSeg(false);
+    if (state.viewMode === 'chart') syncViewVisibility(state.distance.trim() === '', { animateChart: false });
   }
-  document.querySelectorAll('[data-theme-option]').forEach(button => button.addEventListener('click', () => applyTheme(button.dataset.themeOption)));
+
+  function applyThemeWithWave(next, triggerEl) {
+    const target = next === 'dark' ? 'dark' : 'light';
+    if (target === state.theme) {
+      applyTheme(target, true);
+      return;
+    }
+    const canWave = typeof document.startViewTransition === 'function'
+      && !isReducedMotion()
+      && !lastInputWasKeyboard;
+    if (!canWave) {
+      applyTheme(target, true);
+      return;
+    }
+    if (activeThemeTransition) {
+      try { activeThemeTransition.skipTransition(); } catch (error) { /* ignore aborted transition */ }
+      activeThemeTransition = null;
+    }
+    const rect = triggerEl ? triggerEl.getBoundingClientRect() : null;
+    const x = rect ? rect.left + rect.width / 2 : Math.max(0, window.innerWidth - 40);
+    const y = rect ? rect.top + rect.height / 2 : 28;
+    const maxRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    document.documentElement.dataset.themeSwitching = 'true';
+    let transition = null;
+    try {
+      transition = document.startViewTransition(() => {
+        applyTheme(target, true);
+      });
+      activeThemeTransition = transition;
+    } catch (error) {
+      delete document.documentElement.dataset.themeSwitching;
+      applyTheme(target, true);
+      return;
+    }
+    transition.ready.then(() => {
+      try {
+        if (isSubtleMotion()) {
+          document.documentElement.animate(
+            { opacity: [0, 1] },
+            { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' },
+          );
+        } else {
+          document.documentElement.animate(
+            { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + maxRadius + 'px at ' + x + 'px ' + y + 'px)'] },
+            { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' },
+          );
+        }
+      } catch (error) { /* ignore animation interruption */ }
+    }).catch(() => {});
+    transition.finished.catch(() => {}).finally(() => {
+      if (activeThemeTransition === transition) {
+        activeThemeTransition = null;
+        delete document.documentElement.dataset.themeSwitching;
+      }
+    });
+  }
+
+  document.querySelectorAll('[data-theme-option]').forEach(button => {
+    button.addEventListener('click', () => applyThemeWithWave(button.dataset.themeOption, button));
+  });
   document.querySelectorAll('[data-view-mode]').forEach(button => button.addEventListener('click', () => {
-    state.viewMode = button.dataset.viewMode;
-    syncViewVisibility(state.distance.trim() === '');
+    const nextMode = button.dataset.viewMode;
+    const changed = nextMode !== state.viewMode;
+    state.viewMode = nextMode;
+    syncViewVisibility(state.distance.trim() === '', { animateChart: true, transitionView: changed });
+    updateViewSeg(false);
   }));
 
   $('#distance').addEventListener('input', event => {
@@ -626,36 +1495,75 @@
   $('#select-all').addEventListener('click', () => {
     visibleCities().forEach(city => state.selected.add(city.id));
     renderCities();
-    renderResults();
+    renderResults({ animateRows: true });
+    triggerFlash($('#selected-count'));
   });
   $('#clear-selection').addEventListener('click', () => {
     state.selected.clear();
     renderCities();
-    renderResults();
+    renderResults({ animateRows: true });
+    triggerFlash($('#selected-count'));
   });
   $('#sort').addEventListener('change', event => {
     state.sort = event.target.value;
-    renderResults();
+    state.sortDir = 'asc';
+    runWithFlip($('#fare-rows'), () => renderResults());
+  });
+  $('#fare-table thead').addEventListener('click', event => {
+    const matrixBtn = event.target.closest('[data-matrix-sort]');
+    if (matrixBtn) {
+      const key = matrixBtn.dataset.matrixSort;
+      const cur = state.matrixSort;
+      if (cur.key !== key) {
+        state.matrixSort = { key, dir: key === 'city' ? 'asc' : 'desc' };
+      } else if (key === 'city') {
+        state.matrixSort = cur.dir === 'asc' ? { key, dir: 'desc' } : { key: null, dir: null };
+      } else {
+        state.matrixSort = cur.dir === 'desc' ? { key, dir: 'asc' } : { key: null, dir: null };
+      }
+      runWithFlip($('#fare-rows'), () => renderResults());
+      return;
+    }
+    const fareBtn = event.target.closest('[data-fare-sort]');
+    if (fareBtn) {
+      const key = fareBtn.dataset.fareSort;
+      if (state.sort === key) {
+        state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.sort = key;
+        state.sortDir = 'asc';
+        $('#sort').value = key;
+      }
+      runWithFlip($('#fare-rows'), () => renderResults());
+    }
   });
   document.addEventListener('click', event => {
     const detail = event.target.closest('[data-detail]');
     if (detail) {
       state.detail = detail.dataset.detail;
-      renderDetail();
+      renderDetail(true);
     }
     const source = event.target.closest('[data-source]');
     if (source) openSource(source.dataset.source);
   });
   document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
     const sources = button.dataset.view === 'sources';
+    const prevSources = document.documentElement.dataset.page === 'sources';
+    document.documentElement.dataset.page = sources ? 'sources' : 'query';
     $('#query-view').hidden = sources;
     $('#sources-view').hidden = !sources;
+    if (sources !== prevSources) {
+      const targetPanel = sources ? $('#sources-view') : $('#query-view');
+      replayClass(targetPanel, sources ? 'is-entering-right' : 'is-entering-left');
+      if (sources) applyRowWave($('#source-rows'));
+    }
     document.querySelectorAll('[data-view]').forEach(tab => {
       const active = tab === button;
       tab.classList.toggle('active', active);
       if (active) tab.setAttribute('aria-current', 'page');
       else tab.removeAttribute('aria-current');
     });
+    updateNavSeg(false);
   }));
   $('#source-search').addEventListener('input', renderSources);
   $('#close-dialog').addEventListener('click', () => $('#source-dialog').close());

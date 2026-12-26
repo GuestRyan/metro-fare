@@ -14,7 +14,7 @@ async function main() {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(pathToFileURL(path.join(root, 'release/web/index.html')).href);
+    await page.goto(pathToFileURL(path.join(root, 'release/index.html')).href);
     const result = await checkInterface(page, out);
     if (errors.length) throw new Error(errors.join('\n'));
     result.browser = await browser.version();

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark" data-page="query" data-motion="full">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,6 +9,11 @@
   <style>__STYLES__</style>
 </head>
 <body>
+  <div class="aurora-bg" aria-hidden="true">
+    <span class="aurora-orb aurora-orb-1"></span>
+    <span class="aurora-orb aurora-orb-2"></span>
+    <span class="aurora-orb aurora-orb-3"></span>
+  </div>
   <header class="topbar">
     <h1>城市轨道交通票价查询</h1>
     <nav aria-label="页面导航">
@@ -76,7 +81,7 @@
             <li>选择“单城查询”或“多城对比”，再勾选需要查询的城市。</li>
             <li>填写完整后显示票价。点击“规则”查看计价区间，点击“导出 CSV”保存结果。</li>
           </ol>
-          <p>例如：输入 16 公里，上海现行 4 元、上海（涨价后）6 元；搜索框可输入多个关键词筛出多城同时勾选对比。</p>
+          <p>例如：输入 16 公里，上海 6 元、上海·旧 4 元；搜索框可输入多个关键词筛出多城同时勾选对比。</p>
           <p>天津按站数计价，矩阵中标注“站数计价”，不能直接用公里数换算。</p>
           <p>折线图最多绘制 10 座城市；里程折线图的公里刻度可选“按比例”或“按数值”（数值默认 10 公里）；开启“动态对比色”后按色环均匀分配更高对比度颜色，默认使用静态配色。折线图可移动鼠标查看十字光标、各城市在该点的数值；靠近某条折线时会高亮该城市并显示其 XY 坐标。</p>
           <p>勾选若干城市后可在“城市组”输入名称保存，支持载入、重命名与删除，组合保存在本机浏览器中。</p>
@@ -96,8 +101,10 @@
         </div>
         <div id="view-switch" class="view-switch" hidden>
           <span class="view-switch-label">对比方式</span>
-          <button type="button" class="view-tab active" data-view-mode="table" aria-pressed="true">表格</button>
-          <button type="button" class="view-tab" data-view-mode="chart" aria-pressed="false">折线图</button>
+          <span class="seg-group" data-seg-group="view">
+            <button type="button" class="view-tab active" data-view-mode="table" aria-pressed="true">表格</button>
+            <button type="button" class="view-tab" data-view-mode="chart" aria-pressed="false">折线图</button>
+          </span>
           <span class="chart-options">
             <label for="km-scale-mode">公里刻度</label>
             <select id="km-scale-mode" aria-label="公里刻度模式">

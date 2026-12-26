@@ -76,12 +76,12 @@ func TestKnownExamples(t *testing.T) {
 		fare int
 	}{
 		{"北京", "6", 3}, {"北京", "6.01", 4}, {"北京", "32", 6}, {"北京", "32.01", 7},
-		{"上海", "6", 3}, {"上海", "16", 4}, {"上海", "16.01", 5},
-		{"上海（涨价后）", "4", 3}, {"上海（涨价后）", "4.01", 4}, {"上海（涨价后）", "8", 4},
-		{"上海（涨价后）", "16", 6}, {"上海（涨价后）", "16.01", 7}, {"上海（涨价后）", "23", 7},
-		{"上海（涨价后）", "23.01", 8}, {"上海（涨价后）", "30", 8}, {"上海（涨价后）", "30.01", 9},
-		{"上海（涨价后）", "40", 9}, {"上海（涨价后）", "40.01", 10}, {"上海（涨价后）", "50", 10},
-		{"上海（涨价后）", "50.01", 11}, {"上海（涨价后）", "125", 15}, {"上海（涨价后）", "125.01", 16},
+		{"上海·旧", "6", 3}, {"上海·旧", "16", 4}, {"上海·旧", "16.01", 5},
+		{"上海", "4", 3}, {"上海", "4.01", 4}, {"上海", "8", 4},
+		{"上海", "16", 6}, {"上海", "16.01", 7}, {"上海", "23", 7},
+		{"上海", "23.01", 8}, {"上海", "30", 8}, {"上海", "30.01", 9},
+		{"上海", "40", 9}, {"上海", "40.01", 10}, {"上海", "50", 10},
+		{"上海", "50.01", 11}, {"上海", "125", 15}, {"上海", "125.01", 16},
 		{"广州", "12", 4}, {"广州", "12.01", 5}, {"深圳", "24", 6}, {"深圳", "24.01", 7},
 		{"成都", "50", 9}, {"成都", "50.01", 10}, {"重庆", "55", 9}, {"重庆", "55.01", 10},
 		{"南京", "61", 9}, {"南京", "61.01", 10}, {"南京", "76", 10}, {"南京", "76.01", 11},
@@ -213,25 +213,28 @@ func TestSpecialCityRules(t *testing.T) {
 		t.Errorf("南京 76.01 interval = %q, want %q", got, "76 < 里程 ≤ 91 公里")
 	}
 
-	// Shanghai current vs adjusted
-	shIdx, adjIdx := -1, -1
+	// Shanghai current (city-46) vs legacy (city-02)
+	shIdx, oldIdx := -1, -1
 	for i, c := range ds.Cities {
 		if c.Name == "上海" {
 			shIdx = i
-		} else if c.Name == "上海（涨价后）" {
-			adjIdx = i
+		} else if c.Name == "上海·旧" {
+			oldIdx = i
 		}
 	}
-	if adjIdx != shIdx+1 {
-		t.Errorf("上海（涨价后） index = %d, want %d", adjIdx, shIdx+1)
+	if oldIdx != shIdx+1 {
+		t.Errorf("上海·旧 index = %d, want %d", oldIdx, shIdx+1)
 	}
 	sh := ds.Cities[shIdx]
-	adj := ds.Cities[adjIdx]
-	if adj.ID != "city-46" || adj.Audit.Status != "manual" || adj.StepKm == nil || *adj.StepKm != 15 {
-		t.Errorf("unexpected 上海（涨价后） metadata: id=%s audit=%s step=%v", adj.ID, adj.Audit.Status, adj.StepKm)
+	old := ds.Cities[oldIdx]
+	if sh.ID != "city-46" || sh.Audit.Status != "manual" || sh.StepKm == nil || *sh.StepKm != 15 {
+		t.Errorf("unexpected 上海 metadata: id=%s audit=%s step=%v", sh.ID, sh.Audit.Status, sh.StepKm)
 	}
-	shCmp := Compare([]City{sh, adj}, "16", "fare")
-	if shCmp[0].City.Name != "上海" || shCmp[0].Fare != 4 || shCmp[1].City.Name != "上海（涨价后）" || shCmp[1].Fare != 6 {
+	if old.ID != "city-02" {
+		t.Errorf("unexpected 上海·旧 id=%s, want city-02", old.ID)
+	}
+	shCmp := Compare([]City{sh, old}, "16", "fare")
+	if shCmp[0].City.Name != "上海·旧" || shCmp[0].Fare != 4 || shCmp[1].City.Name != "上海" || shCmp[1].Fare != 6 {
 		t.Errorf("unexpected 上海 compare at 16 km: %+v", shCmp)
 	}
 }
