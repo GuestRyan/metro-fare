@@ -15,7 +15,7 @@ import (
 const (
 	appName    = "里程票价查询"
 	appTitle   = "城市轨道交通票价查询软件"
-	appVersion = "1.1.0"
+	appVersion = "1.2.0"
 )
 
 // AppInfo describes the running native application shell.
@@ -141,3 +141,4 @@ func main() {
 		log.Fatal(err)
 	}
 }
+

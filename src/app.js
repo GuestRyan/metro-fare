@@ -2,8 +2,10 @@
   'use strict';
   const { parseDistance, calculate, compare, interval, toCsv } = FareEngine;
   const $ = selector => document.querySelector(selector);
+  const SPECIAL_CITY_NAMES = new Set(['天津', '上海·旧']);
   const cities = [
-    ...FARE_DATA.cities.filter(city => city.name !== '天津'),
+    ...FARE_DATA.cities.filter(city => !SPECIAL_CITY_NAMES.has(city.name)),
+    ...FARE_DATA.cities.filter(city => city.name === '上海·旧'),
     ...FARE_DATA.cities.filter(city => city.name === '天津'),
   ];
   const byId = new Map(cities.map(city => [city.id, city]));
@@ -11,7 +13,7 @@
     selected: new Set(), mode: 'multiple', distance: '', sort: 'fare', sortDir: 'asc',
     matrixSort: { key: null, dir: null }, detail: null,
     matrixMin: 2, matrixMax: 10, matrixStep: 1, viewMode: 'table', theme: 'dark', allowOverflow: false,
-    kmScaleMode: 'proportional', kmStep: 10, maxSeries: 10, dynamicColors: false,
+    kmScaleMode: 'proportional', kmStep: 10, maxSeries: 10, dynamicColors: false, cityListExpanded: false,
   };
   const WAVE_DELAYS = [0, 50, 90, 120, 140];
   let lastInputWasKeyboard = false;
@@ -83,12 +85,12 @@
     const next = matrixKm(city, fare + state.matrixStep);
     const max = matrixMaxFare(city);
     let extra = '';
-    if (city.capFare === fare) extra = '<sup class="matrix-cap">封顶</sup>';
-    else if (!state.allowOverflow && max === fare) extra = '<sup class="matrix-cap">最高</sup>';
+    if (city.capFare === fare) extra = '<span class="matrix-sub matrix-cap">封顶</span>';
+    else if (!state.allowOverflow && max === fare) extra = '<span class="matrix-sub matrix-cap">最高</span>';
     else if (next && next.km > value.km && (max == null || fare < max)) {
-      extra = '<sup class="matrix-inc">+' + (next.km - value.km) + '</sup>';
+      extra = '<span class="matrix-sub matrix-inc">+' + (next.km - value.km) + '</span>';
     }
-    return '<span class="matrix-km">' + value.km + '</span><span class="matrix-unit">km</span>' + extra;
+    return '<span class="matrix-cell-grid"><span class="matrix-km">' + value.km + '</span><span class="matrix-meta"><span class="matrix-unit">km</span>' + extra + '</span></span>';
   }
 
   const SORT_CHEVRON_SVG = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5L6 4.5L9 7.5"/></svg>';
@@ -118,10 +120,9 @@
       + matrixFares().map(fare => {
         const key = 'fare:' + fare;
         const dir = state.matrixSort.key === key ? state.matrixSort.dir : null;
-        return '<th aria-sort="' + ariaSortAttr(dir) + '">' + matrixSortButton(key, fare + ' 元') + '</th>';
+        return '<th aria-sort="' + ariaSortAttr(dir) + '">' + matrixSortButton(key, fare + '元') + '</th>';
       }).join('')
-      + '<th class="matrix-max-col" aria-sort="' + ariaSortAttr(maxDir) + '">' + matrixSortButton('max', '最高票价') + '</th>'
-      + '<th class="matrix-rule">规则要点</th></tr>';
+      + '<th class="matrix-max-col" aria-sort="' + ariaSortAttr(maxDir) + '">' + matrixSortButton('max', '最高') + '</th></tr>';
   }
 
   function sortMatrixCities(list) {
@@ -159,11 +160,10 @@
       const stationTag = city.pricing === 'stations' ? '<span class="matrix-tag">站数计价</span>' : '';
       const cells = matrixFares().map(fare => '<td>' + matrixCell(city, fare) + '</td>').join('');
       const max = matrixMaxFare(city);
-      const maxText = max == null ? '–' : max + '<span class="matrix-unit"> 元</span>';
-      return '<tr class="matrix-row" data-row-id="' + escapeHtml(city.id) + '"><td class="matrix-city">' + escapeHtml(city.name) + stationTag + '</td>'
-        + cells + '<td class="matrix-max">' + maxText + '</td>'
-        + '<td class="matrix-rule">' + escapeHtml(city.rule) + '</td></tr>';
-    }).join('') || '<tr><td colspan="' + (matrixFares().length + 3) + '">无匹配城市</td></tr>';
+      const maxText = max == null ? '–' : max + '<span class="matrix-unit">元</span>';
+      return '<tr class="matrix-row" data-row-id="' + escapeHtml(city.id) + '"><td class="matrix-city"><button type="button" class="city-rule-btn" data-quick-rule="' + escapeHtml(city.id) + '">' + escapeHtml(city.name) + stationTag + '</button></td>'
+        + cells + '<td class="matrix-max">' + maxText + '</td></tr>';
+    }).join('') || '<tr><td colspan="' + (matrixFares().length + 2) + '">无匹配城市</td></tr>';
   }
 
   function fareSortButton(key, label) {
@@ -179,8 +179,8 @@
     const cityDir = state.sort === 'name' ? state.sortDir : null;
     const fareDir = state.sort === 'fare' ? state.sortDir : null;
     return '<tr><th scope="col" aria-sort="' + ariaSortAttr(cityDir) + '">' + fareSortButton('name', '城市') + '</th>'
-      + '<th scope="col" aria-sort="' + ariaSortAttr(fareDir) + '">' + fareSortButton('fare', '测算票价（元）') + '</th>'
-      + '<th scope="col" aria-sort="' + ariaSortAttr(fareDir) + '">' + fareSortButton('fare', '与最低价相差（元）') + '</th>'
+      + '<th scope="col" aria-sort="' + ariaSortAttr(fareDir) + '">' + fareSortButton('fare', '票价（元）') + '</th>'
+      + '<th scope="col" aria-sort="' + ariaSortAttr(fareDir) + '">' + fareSortButton('fare', '差价（元）') + '</th>'
       + '<th scope="col"><span class="sr-only">操作</span></th></tr>';
   }
 
@@ -221,7 +221,7 @@
           return value ? { x: fare, y: value.km } : null;
         }).filter(Boolean),
       }));
-      return { mode: 'matrix', xLabel: '票价（元）', yLabel: '可乘里程（公里）', series, skipped, stations, empty: !series.length, kmScaleMode: state.kmScaleMode, kmStep: state.kmStep };
+      return { mode: 'matrix', xLabel: '票价', yLabel: '里程', series, skipped, stations, empty: !series.length, kmScaleMode: state.kmScaleMode, kmStep: state.kmStep };
     }
     const usable = shown.filter(city => city.pricing !== 'stations');
     const xs = new Set([0.01]);
@@ -238,7 +238,7 @@
         return result.kind === 'fare' ? { x, y: result.fare } : null;
       }).filter(Boolean),
     }));
-    return { mode: 'fare', xLabel: '里程（公里）', yLabel: '票价（元）', series, skipped, stations, empty: !series.length, kmScaleMode: state.kmScaleMode, kmStep: state.kmStep };
+    return { mode: 'fare', xLabel: '里程', yLabel: '票价', series, skipped, stations, empty: !series.length, kmScaleMode: state.kmScaleMode, kmStep: state.kmStep };
   }
 
   const animTokens = new WeakMap();
@@ -315,11 +315,22 @@
   }
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const CHART_W = 900;
-  const CHART_H = 420;
-  const CHART_BOX = { left: 72, right: 22, top: 26, bottom: 58 };
-  const CHART_PLOT_W = CHART_W - CHART_BOX.left - CHART_BOX.right;
-  const CHART_PLOT_H = CHART_H - CHART_BOX.top - CHART_BOX.bottom;
+  let CHART_W = 900;
+  let CHART_H = 420;
+  let CHART_BOX = { left: 72, right: 22, top: 26, bottom: 58 };
+  let CHART_PLOT_W = CHART_W - CHART_BOX.left - CHART_BOX.right;
+  let CHART_PLOT_H = CHART_H - CHART_BOX.top - CHART_BOX.bottom;
+  function syncChartMetrics() {
+    const mobile = window.innerWidth <= 720;
+    CHART_W = mobile ? 360 : 900;
+    CHART_H = mobile ? 340 : 420;
+    CHART_BOX = mobile
+      ? { left: 42, right: 14, top: 18, bottom: 38 }
+      : { left: 72, right: 22, top: 26, bottom: 58 };
+    CHART_PLOT_W = CHART_W - CHART_BOX.left - CHART_BOX.right;
+    CHART_PLOT_H = CHART_H - CHART_BOX.top - CHART_BOX.bottom;
+  }
+  syncChartMetrics();
 
   function makeSvgEl(tag, attrs) {
     const el = document.createElementNS(SVG_NS, tag);
@@ -539,12 +550,12 @@
     const xTitleEl = makeSvgEl('text', {
       class: 'chart-label',
       x: CHART_W - CHART_BOX.right,
-      y: CHART_H - 10,
+      y: CHART_H - 4,
       'text-anchor': 'end',
     });
     const yTitleEl = makeSvgEl('text', {
       class: 'chart-label',
-      transform: 'translate(16,' + (CHART_BOX.top + CHART_PLOT_H / 2) + ') rotate(-90)',
+      transform: 'translate(' + (window.innerWidth <= 720 ? 11 : 16) + ',' + (CHART_BOX.top + CHART_PLOT_H / 2) + ') rotate(-90)',
       'text-anchor': 'middle',
     });
     axisLayer.appendChild(xTitleEl);
@@ -608,7 +619,8 @@
       if (wasHiddenX) {
         requestAnimationFrame(() => { crosshair.dataset.instant = 'false'; });
       }
-      const lines = [vs.data.xLabel + '=' + fmtNum(nearest)];
+      const headText = vs.data.mode === 'matrix' ? fmtNum(nearest) + '元' : fmtNum(nearest) + ' km';
+      const lines = [headText];
       let dots = '';
       let hoveredIndex = -1;
       let hoveredPoint = null;
@@ -642,7 +654,7 @@
         setHoveredSeries(-1);
       }
       dotsGroup.innerHTML = dots;
-      tooltip.textContent = lines.join('\n');
+      tooltip.innerHTML = '<div class="chart-tip-head">' + escapeHtml(lines[0]) + '</div><div class="chart-tip-body">' + lines.slice(1).map(escapeHtml).join('\n') + '</div>';
       tooltip.hidden = false;
       const area = chartEl.getBoundingClientRect();
       const tipW = tooltip.offsetWidth || 156;
@@ -706,8 +718,8 @@
           ? makeSvgEl('line', { class: 'chart-grid', x1: CHART_BOX.left, y1: 0, x2: CHART_W - CHART_BOX.right, y2: 0 })
           : makeSvgEl('line', { class: 'chart-grid', x1: 0, y1: CHART_BOX.top, x2: 0, y2: CHART_BOX.top + CHART_PLOT_H });
         const text = isY
-          ? makeSvgEl('text', { class: 'chart-label', x: CHART_BOX.left - 10, y: 4, 'text-anchor': 'end' })
-          : makeSvgEl('text', { class: 'chart-label', x: 0, y: CHART_BOX.top + CHART_PLOT_H + 20, 'text-anchor': 'middle' });
+          ? makeSvgEl('text', { class: 'chart-label', x: CHART_BOX.left - 5, y: 3.5, 'text-anchor': 'end' })
+          : makeSvgEl('text', { class: 'chart-label', x: 0, y: CHART_BOX.top + CHART_PLOT_H + 13, 'text-anchor': 'middle' });
         text.textContent = labelText;
         g.append(line, text);
         g.style.transform = isY ? 'translate3d(0, ' + pos.toFixed(1) + 'px, 0)' : 'translate3d(' + pos.toFixed(1) + 'px, 0, 0)';
@@ -749,7 +761,7 @@
     const chartEl = $('#chart-view');
     if (data.empty || !allPoints.length) {
       resetChartCtrl();
-      chartEl.innerHTML = '<p class="chart-note">所选城市不支持折线图（天津按站数计价，无法按里程换算）。</p>';
+      chartEl.innerHTML = '<p class="chart-note">无可绘制数据</p>';
       return;
     }
 
@@ -955,17 +967,10 @@
       els.legendEl.appendChild(legendItem);
     });
 
-    const notes = [];
-    if (data.stations.length) notes.push('未绘制：' + data.stations.join('、') + '（按站数计价，不能按里程换算）');
-    if (data.skipped > 0) notes.push('仅绘制前 ' + chartSeriesLimit() + ' 座城市，其余 ' + data.skipped + ' 座请用表格查看');
-    let stepNote = data.mode === 'matrix' ? '；票价刻度 ' + state.matrixStep + ' 元' : '';
-    if (data.mode === 'fare' || state.kmScaleMode === 'absolute') {
-      stepNote += state.kmScaleMode === 'absolute'
-        ? '；里程轴为数值刻度（间隔 ' + state.kmStep + ' 公里）' : '；里程轴为比例刻度';
-    }
-    els.summaryEl.textContent = data.xLabel + ' → ' + data.yLabel + '，共 ' + data.series.length + ' 条曲线' + stepNote + '。';
-    els.noteEl.textContent = notes.join('；');
-    els.noteEl.hidden = !notes.length;
+    els.summaryEl.textContent = '';
+    els.summaryEl.hidden = true;
+    els.noteEl.textContent = '';
+    els.noteEl.hidden = true;
     chartCtrl.viewState = { data, sx, sy, xMin, xMax, allXs };
     if (chartCtrl.hoveredIndex >= data.series.length) setHoveredSeries(-1);
     else if (chartCtrl.hoveredIndex >= 0) setHoveredSeries(chartCtrl.hoveredIndex);
@@ -1040,6 +1045,9 @@
     const chartWasHidden = $('#chart-view').hidden;
     $('#fare-table').hidden = chartMode;
     $('#chart-view').hidden = !chartMode;
+    const chartOpts = $('.chart-options');
+    if (chartOpts) chartOpts.hidden = !chartMode;
+    if (chartMode && typeof updateScaleSeg === "function") updateScaleSeg(true);
     document.querySelectorAll('[data-view-mode]').forEach(button => {
       const active = button.dataset.viewMode === state.viewMode;
       button.classList.toggle('active', active);
@@ -1066,16 +1074,68 @@
     return cities.filter(city => terms.some(term => city.name.includes(term)));
   }
 
-  function renderCities() {
+  function cityCollapseLimit() {
+    return window.innerWidth <= 720 ? 10 : 12;
+  }
+
+  function renderCities(animateRevealFrom = -1) {
     const list = visibleCities();
     const type = state.mode === 'single' ? 'radio' : 'checkbox';
-    $('#city-list').innerHTML = list.map(city => 
-      `<label class="city-option${city.name === '天津' ? ' station-city' : ''}">
-        <input type="${type}" name="city" value="${escapeHtml(city.id)}"
-          ${(state.selected.has(city.id) ? 'checked' : '')}>
-        <span>${escapeHtml(city.name)}${city.name === '天津' ? '（站数计价）' : ''}</span>
-      </label>`
-    ).join('') || '<p>无匹配城市</p>';
+    const searching = $('#city-search').value.trim().length > 0;
+    const limit = cityCollapseLimit();
+    const regularList = list.filter(c => !SPECIAL_CITY_NAMES.has(c.name));
+    const specialList = list.filter(c => SPECIAL_CITY_NAMES.has(c.name));
+    const shouldCollapse = !searching && !state.cityListExpanded && regularList.length > limit;
+    let displayRegular = regularList;
+    let hiddenCount = 0;
+    if (shouldCollapse) {
+      const head = regularList.slice(0, limit);
+      const headIds = new Set(head.map(c => c.id));
+      const extraSelected = regularList.slice(limit).filter(c => state.selected.has(c.id) && !headIds.has(c.id));
+      displayRegular = [...head, ...extraSelected];
+      const extraSpecialSelected = specialList.filter(c => state.selected.has(c.id));
+      hiddenCount = list.length - displayRegular.length - extraSpecialSelected.length;
+    }
+    const displaySpecial = shouldCollapse
+      ? specialList.filter(c => state.selected.has(c.id))
+      : specialList;
+
+    const regularHtml = displayRegular.map((city, idx) => {
+      const enter = animateRevealFrom >= 0 && idx >= animateRevealFrom;
+      const delay = enter ? WAVE_DELAYS[Math.min(idx - animateRevealFrom, WAVE_DELAYS.length - 1)] : 0;
+      return `<label class="city-option${enter ? ' chip-enter' : ''}"${enter ? ' style="animation-delay:' + delay + 'ms"' : ''}>
+        <input type="${type}" name="city" value="${escapeHtml(city.id)}"${state.selected.has(city.id) ? ' checked' : ''}>
+        <span>${escapeHtml(city.name)}</span>
+      </label>`;
+    }).join('');
+
+    const specialHtml = displaySpecial.length
+      ? '<div class="city-special-row">' + displaySpecial.map((city, idx) => {
+          const isStation = city.name === '天津';
+          const cls = isStation ? 'special-city is-station' : 'special-city is-legacy';
+          const label = isStation ? '天津（站数）' : '上海·旧（旧规）';
+          const enter = animateRevealFrom >= 0;
+          const delay = enter ? WAVE_DELAYS[Math.min(idx, WAVE_DELAYS.length - 1)] : 0;
+          return `<label class="city-option ${cls}${enter ? ' chip-enter' : ''}"${enter ? ' style="animation-delay:' + delay + 'ms"' : ''}>
+            <input type="${type}" name="city" value="${escapeHtml(city.id)}"${state.selected.has(city.id) ? ' checked' : ''}>
+            <span>${label}</span>
+          </label>`;
+        }).join('') + '</div>'
+      : '';
+
+    $('#city-list').innerHTML = (regularHtml + specialHtml) || '<p>无匹配城市</p>';
+    const toggleBtn = $('#city-list-toggle');
+    if (toggleBtn) {
+      if (!searching && regularList.length > limit) {
+        toggleBtn.hidden = false;
+        toggleBtn.textContent = state.cityListExpanded
+          ? '收起'
+          : '+' + hiddenCount + ' 城';
+        toggleBtn.setAttribute('aria-expanded', String(state.cityListExpanded));
+      } else {
+        toggleBtn.hidden = true;
+      }
+    }
     $('#selected-count').textContent = '已选 ' + state.selected.size + ' 城';
     $('#select-all').hidden = state.mode === 'single';
   }
@@ -1100,7 +1160,7 @@
       + '<button type="button" class="group-load" data-group-action="load" data-index="' + index + '">载入</button>'
       + '<button type="button" data-group-action="rename" data-index="' + index + '">重命名</button>'
       + '<button type="button" data-group-action="delete" data-index="' + index + '">删除</button>'
-      + '</div>').join('') || '<p class="group-empty">暂无城市组，勾选城市后输入名称保存。</p>';
+      + '</div>').join('') || '';
   }
   function saveCurrentGroup() {
     const name = $('#group-name').value.trim();
@@ -1167,8 +1227,8 @@
     $('#distance').setAttribute('aria-invalid', String(Boolean(error)));
     $('#query-tutorial').hidden = !showTutorial;
     $('.result-actions').hidden = showTutorial || matrixMode;
-    $('#results-title').textContent = matrixMode ? '票价档—可乘里程对比'
-      : showTutorial ? '使用方法' : parsed.error ? '票价查询' : parsed.km + ' 公里票价';
+    $('#results-title').textContent = matrixMode ? '票价对比'
+      : showTutorial ? '选择城市' : parsed.error ? '票价查询' : parsed.km + ' 公里票价';
     rows = matrixMode || parsed.error || showTutorial
       ? []
       : compare([...state.selected].map(id => byId.get(id)), state.distance, state.sort, { capAtNetworkMax: !state.allowOverflow });
@@ -1190,10 +1250,9 @@
     $('#fare-table').hidden = hideTableArea;
     tableArea.hidden = hideTableArea;
     tableArea.classList.toggle('matrix-scroll', matrixMode);
-    $('#matrix-note').hidden = !matrixMode;
-    if (matrixMode) {
-      $('.matrix-note-text').innerHTML = '未填写里程时，展示各城市 ' + state.matrixMin + '–' + state.matrixMax + ' 元票档对应的可乘里程上限，票价刻度默认 1 元、可自定义；选中的城市优先，未选择时展示全部城市。<sup class="matrix-inc">+N</sup> 表示再花 ' + state.matrixStep + ' 元增加的公里数，“–”表示该档不存在。';
-    }
+    const rangeInline = $('#matrix-range-inline');
+    if (rangeInline) rangeInline.hidden = !matrixMode;
+    if (matrixMode && typeof syncMatrixBoundsToInputs === "function") syncMatrixBoundsToInputs();
     $('#fare-table').classList.toggle('matrix-table', matrixMode);
     $('#fare-table thead tr').innerHTML = matrixMode ? matrixHeader() : fareHeader();
     const validRows = rows.filter(row => row.kind === 'fare');
@@ -1373,7 +1432,7 @@
     displayRows.sort((a, b) => (OPENING_DATES[a.name] || '9999-99-99').localeCompare(OPENING_DATES[b.name] || '9999-99-99') || a.name.localeCompare(b.name, 'zh-CN'));
     $('#source-rows').innerHTML = displayRows.map(city => {
       const od = OPENING_DATES[city.name] || '';
-      return `<tr><td><div class="city-cell"><span class="city-cell-name">${escapeHtml(city.name)}</span>${od ? `<span class="city-open-pill" title="首条轨道交通开通日期">${od}</span>` : ''}</div></td><td><div class="source-rule-cell"><div class="source-rule-copy"><div>${escapeHtml(city.rule)}</div>${renderIndependentLines(city.independentLines)}</div>${renderRuleTierStrip(city)}</div></td><td>${escapeHtml(city.original.effective)}</td><td>${city.sources.map(sourceText).join('<br>')}<a class="detail-button detail-link" href="${escapeHtml(city.sources[0]?.url || '#')}" target="_blank" rel="noopener noreferrer">详情</a></td></tr>`;
+      return `<tr><td><div class="city-cell"><span class="city-cell-name">${escapeHtml(city.name)}</span>${od ? `<span class="city-open-pill">${od}</span>` : ''}</div></td><td><div class="source-rule-cell"><div class="source-rule-copy"><div>${escapeHtml(city.rule)}</div>${renderIndependentLines(city.independentLines)}</div>${renderRuleTierStrip(city)}</div></td><td>${escapeHtml(city.original.effective)}</td><td>${city.sources.map(sourceText).join('<br>')}<a class="detail-button detail-link" href="${escapeHtml(city.sources[0]?.url || '#')}" target="_blank" rel="noopener noreferrer">详情</a></td></tr>`;
     }).join('') || '<tr><td colspan="4">无匹配记录</td></tr>';
   }
   function openSource(id) {
@@ -1468,17 +1527,17 @@
 
   document.documentElement.dataset.page = 'query';
   applyTheme(loadSavedTheme(), false);
-  $('#version').textContent = 'V' + FARE_DATA.meta.version;
-  $('#source-date').textContent = '整理日期：' + FARE_DATA.meta.checkedOn;
+  if ($('#version')) $('#version').textContent = 'V' + FARE_DATA.meta.version;
+  $('#source-date').textContent = FARE_DATA.meta.checkedOn;
   $('#distance').value = state.distance;
   $('#sort').value = state.sort;
-  document.querySelector('input[name="mode"][value="' + state.mode + '"]').checked = true;
+  const initModeRadio = document.querySelector('input[name="mode"][value="' + state.mode + '"]'); if (initModeRadio) initModeRadio.checked = true;
   renderCities();
   renderGroups();
   renderResults({ animateRows: true });
   renderSources();
   updateNavSeg = setupSegIndicator($('.topbar nav'), '.nav.active', 'primary', syncTopbarBeam);
-  updateThemeSeg = setupSegIndicator($('.theme-switch'), '.theme-tab.active', 'soft');
+  if ($('.theme-switch')) updateThemeSeg = setupSegIndicator($('.theme-switch'), '.theme-tab.active', 'soft');
   updateViewSeg = setupSegIndicator($('[data-seg-group="view"]'), '.view-tab.active', 'soft');
   updateNavSeg(true);
   updateThemeSeg(true);
@@ -1582,46 +1641,108 @@
     }
   })();
 
+  function matrixFareBounds() {
+    const activeList = state.selected.size
+      ? [...state.selected].map(id => byId.get(id)).filter(Boolean)
+      : cities;
+    const distCities = activeList.filter(c => c.pricing === 'distance' && Array.isArray(c.tiers) && c.tiers.length);
+    if (!distCities.length) return { minBound: 2, maxBound: 10 };
+    const minBound = Math.min(...distCities.map(c => c.tiers[0].fare));
+    const maxCandidates = distCities.map(c => matrixMaxFare(c)).filter(v => Number.isFinite(v) && v > 0);
+    const maxBound = maxCandidates.length ? Math.max(...maxCandidates) : Math.max(minBound, 10);
+    return { minBound, maxBound: Math.max(minBound, maxBound) };
+  }
+
+  function syncMatrixBoundsToInputs() {
+    const { minBound, maxBound } = matrixFareBounds();
+    const clampedMin = Math.max(minBound, Math.min(maxBound, state.matrixMin));
+    const clampedMax = Math.max(clampedMin, Math.min(maxBound, state.matrixMax));
+    const maxStep = Math.max(1, clampedMax - clampedMin || 1);
+    const clampedStep = Math.max(1, Math.min(maxStep, state.matrixStep));
+    state.matrixMin = clampedMin;
+    state.matrixMax = clampedMax;
+    state.matrixStep = clampedStep;
+    const minEl = $('#matrix-min'), maxEl = $('#matrix-max'), stepEl = $('#matrix-step');
+    if (minEl) { minEl.value = String(clampedMin); minEl.placeholder = String(minBound); }
+    if (maxEl) { maxEl.value = String(clampedMax); maxEl.placeholder = String(maxBound); }
+    if (stepEl) { stepEl.value = String(clampedStep); }
+  }
+
   function applyMatrixRange() {
-    const min = Number($('#matrix-min').value);
-    const max = Number($('#matrix-max').value);
-    const validMin = Number.isInteger(min) && min >= MATRIX_MIN && min <= MATRIX_MAX;
-    const validMax = Number.isInteger(max) && max >= MATRIX_MIN && max <= MATRIX_MAX;
-    const step = Number($('#matrix-step').value);
-    const validStep = Number.isInteger(step) && step >= 1 && step <= MATRIX_STEP_MAX;
-    if (!validMin || !validMax || !validStep || min > max) {
-      $('#matrix-min').value = state.matrixMin;
-      $('#matrix-max').value = state.matrixMax;
-      $('#matrix-step').value = state.matrixStep;
-      return;
-    }
+    const { minBound, maxBound } = matrixFareBounds();
+    let min = Number($('#matrix-min').value);
+    let max = Number($('#matrix-max').value);
+    let step = Number($('#matrix-step').value);
+    if (!Number.isInteger(min) || min < 1) min = state.matrixMin;
+    if (!Number.isInteger(max) || max < 1) max = state.matrixMax;
+    if (!Number.isInteger(step) || step < 1) step = state.matrixStep;
+    min = Math.max(minBound, Math.min(maxBound, min));
+    max = Math.max(min, Math.min(maxBound, max));
+    step = Math.max(1, Math.min(Math.max(1, max - min || 1), step));
     state.matrixMin = min;
     state.matrixMax = max;
     state.matrixStep = step;
+    $('#matrix-min').value = String(min);
+    $('#matrix-max').value = String(max);
+    $('#matrix-step').value = String(step);
     if (state.matrixSort.key && state.matrixSort.key.startsWith('fare:')) {
       const sortedFare = Number(state.matrixSort.key.slice(5));
       if (!matrixFares().includes(sortedFare)) state.matrixSort = { key: null, dir: null };
     }
     renderResults();
   }
-  ['#matrix-min', '#matrix-max', '#matrix-step'].forEach(selector => $(selector).addEventListener('change', applyMatrixRange));
+
+  ['#matrix-min', '#matrix-max', '#matrix-step', '#km-step'].forEach(selector => {
+    const el = $(selector);
+    if (!el) return;
+    el.addEventListener('beforeinput', event => {
+      if (event.data != null && !/^\d+$/.test(event.data)) event.preventDefault();
+    });
+    el.addEventListener('input', () => {
+      const maxLen = selector === '#matrix-step' ? 2 : 3;
+      const clean = String(el.value || '').replace(/\D+/g, '').replace(/^0+/, '').slice(0, maxLen);
+      if (el.value !== clean) el.value = clean;
+    });
+    if (selector !== '#km-step') {
+      el.addEventListener('change', applyMatrixRange);
+    }
+  });
+  let updateScaleSeg = () => {};
+  const scaleSegGroup = $('[data-seg-group="km-scale"]');
+  if (scaleSegGroup) {
+    updateScaleSeg = setupSegIndicator(scaleSegGroup, '.scale-tab.active', 'soft');
+    updateScaleSeg(true);
+  }
+  function syncScaleTabs(instant = false) {
+    document.querySelectorAll('[data-km-scale]').forEach(btn => {
+      const active = btn.dataset.kmScale === state.kmScaleMode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    updateScaleSeg(instant);
+  }
   function applyChartOptions() {
-    const mode = $('#km-scale-mode').value;
     const step = Number($('#km-step').value);
-    if (!['proportional', 'absolute'].includes(mode) || !Number.isFinite(step) || step < 1 || step > 500) {
-      $('#km-scale-mode').value = state.kmScaleMode;
-      $('#km-step').value = state.kmStep;
+    if (!Number.isFinite(step) || step < 1 || step > 500) {
+      $('#km-step').value = String(state.kmStep);
       return;
     }
-    state.kmScaleMode = mode;
     state.kmStep = Math.round(step);
-    $('#km-step').value = state.kmStep;
+    $('#km-step').value = String(state.kmStep);
     state.dynamicColors = $('#dynamic-colors').checked;
     renderResults();
   }
-  $('#km-scale-mode').addEventListener('change', applyChartOptions);
-  $('#km-step').addEventListener('change', applyChartOptions);
-  $('#dynamic-colors').addEventListener('change', applyChartOptions);
+  scaleSegGroup?.addEventListener('click', event => {
+    const btn = event.target.closest('[data-km-scale]');
+    if (!btn) return;
+    const nextMode = btn.dataset.kmScale;
+    if (nextMode === state.kmScaleMode) return;
+    state.kmScaleMode = nextMode;
+    syncScaleTabs(false);
+    renderResults();
+  });
+  $('#km-step')?.addEventListener('change', applyChartOptions);
+  $('#dynamic-colors')?.addEventListener('change', applyChartOptions);
   let activeThemeTransition = null;
   function applyTheme(theme, persist = false) {
     state.theme = theme === 'dark' ? 'dark' : 'light';
@@ -1822,4 +1943,239 @@
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
+
+  // === S9: D09 Native Popover Quick-View (Rule Summary + Tier Strip + Independent Lines) ===
+  function openRulePopover(cityId) {
+    const city = byId.get(cityId);
+    const pop = $('#rule-popover');
+    if (!city || !pop) return;
+    const openYear = city.opened ? String(city.opened).slice(0, 4) + '年开通' : '';
+    const src = city.sources && city.sources[0];
+    const srcHtml = src && src.url
+      ? '<a class="rule-pop-link" href="' + escapeHtml(src.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(sourceText(src) || '官方来源') + ' ↗</a>'
+      : '';
+    const indepHtml = city.independentLines ? renderIndependentLines(city.independentLines) : '';
+    pop.innerHTML = `
+      <div class="rule-pop-head">
+        <div class="rule-pop-title-wrap">
+          <h3 class="rule-pop-title">${escapeHtml(city.name)}</h3>
+          ${openYear ? '<span class="city-open-pill">' + escapeHtml(openYear) + '</span>' : ''}
+          ${city.effective ? '<span class="rule-pop-eff">生效 ' + escapeHtml(city.effective) + '</span>' : ''}
+        </div>
+        <button type="button" class="rule-pop-close" data-pop-close aria-label="关闭速览">✕</button>
+      </div>
+      <div class="rule-pop-body">
+        ${renderRuleTierStrip(city)}
+        <p class="rule-pop-text">${escapeHtml(city.rule)}</p>
+        ${indepHtml}
+      </div>
+      ${srcHtml ? '<div class="rule-pop-foot">' + srcHtml + '</div>' : ''}
+    `;
+    if (typeof pop.showPopover === 'function') {
+      try { pop.showPopover(); } catch { pop.hidden = false; }
+    } else {
+      pop.hidden = false;
+    }
+  }
+
+  $('#fare-rows')?.addEventListener('click', event => {
+    const qBtn = event.target.closest('[data-quick-rule]');
+    if (qBtn) {
+      openRulePopover(qBtn.dataset.quickRule);
+      return;
+    }
+    const dBtn = event.target.closest('[data-detail]');
+    if (dBtn && window.innerWidth <= 720) {
+      openRulePopover(dBtn.dataset.detail);
+    }
+  });
+
+  $('#rule-popover')?.addEventListener('click', event => {
+    if (event.target.closest('[data-pop-close]')) {
+      const pop = $('#rule-popover');
+      if (typeof pop.hidePopover === 'function') {
+        try { pop.hidePopover(); } catch { pop.hidden = true; }
+      } else {
+        pop.hidden = true;
+      }
+    }
+  });
+
+  // === S9: D06 City List Collapse Toggle ===
+  $('#city-list-toggle')?.addEventListener('click', () => {
+    const prevCount = document.querySelectorAll('#city-list .city-option').length;
+    state.cityListExpanded = !state.cityListExpanded;
+    renderCities(state.cityListExpanded ? prevCount : -1);
+  });
+  let lastMobileBucket = window.innerWidth <= 720;
+  window.addEventListener('resize', () => {
+    const nowMobile = window.innerWidth <= 720;
+    if (nowMobile !== lastMobileBucket) {
+      lastMobileBucket = nowMobile;
+      syncChartMetrics();
+      resetChartCtrl();
+      renderCities();
+      if (state.viewMode === 'chart') renderResults({ animateChart: false });
+    }
+  }, { passive: true });
+
+  // === S10: Strict 3-Digit Positive Integer Input + Mileage Search History + Clear Button ===
+  const DIST_HIST_KEY = 'metro-fare.distanceHistory';
+  function loadDistHistory() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(DIST_HIST_KEY) || '[]');
+      return Array.isArray(raw) ? raw.filter(v => /^[1-9]\d{0,2}$/.test(String(v))).map(String).slice(0, 8) : [];
+    } catch { return []; }
+  }
+  function saveDistHistory(list) {
+    try { localStorage.setItem(DIST_HIST_KEY, JSON.stringify(list.slice(0, 8))); } catch {}
+  }
+  function pushDistHistory(kmStr) {
+    const clean = String(kmStr || '').trim();
+    if (!/^[1-9]\d{0,2}$/.test(clean)) return;
+    const parsed = parseDistance(clean);
+    if (parsed.error) return;
+    const next = [clean, ...loadDistHistory().filter(v => v !== clean)].slice(0, 8);
+    saveDistHistory(next);
+    renderDistHistory();
+  }
+  function renderDistHistory() {
+    const box = $('#distance-history');
+    if (!box) return;
+    const list = loadDistHistory();
+    if (!list.length) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    const cur = state.distance.trim();
+    box.hidden = false;
+    box.innerHTML = '<div class="history-chips">'
+      + list.map(km => '<button type="button" class="preset-chip' + (km === cur ? ' active' : '') + '" data-km="' + km + '">' + km + ' km</button>').join('')
+      + '</div><button type="button" class="history-clear-btn" data-clear-history>清除历史</button>';
+  }
+
+  function sanitizePositiveInt3(raw) {
+    return String(raw || '').replace(/\D+/g, '').replace(/^0+/, '').slice(0, 3);
+  }
+
+  const distInput = $('#distance');
+  if (distInput) {
+    distInput.addEventListener('beforeinput', event => {
+      if (event.data != null && !/^\d+$/.test(event.data)) {
+        event.preventDefault();
+      }
+    });
+    distInput.addEventListener('input', () => {
+      const clean = sanitizePositiveInt3(distInput.value);
+      if (distInput.value !== clean) distInput.value = clean;
+      state.distance = clean;
+      renderDistHistory();
+    });
+  }
+
+  $('#query-form')?.addEventListener('submit', () => {
+    if (distInput) {
+      const clean = sanitizePositiveInt3(distInput.value);
+      distInput.value = clean;
+      state.distance = clean;
+      if (clean) pushDistHistory(clean);
+    }
+  });
+
+  $('#distance-clear')?.addEventListener('click', () => {
+    if (distInput) distInput.value = '';
+    state.distance = '';
+    renderDistHistory();
+    renderResults({ animateRows: true });
+    triggerFlash($('#results-title'));
+    distInput?.focus();
+  });
+
+  $('#distance-history')?.addEventListener('click', event => {
+    if (event.target.closest('[data-clear-history]')) {
+      saveDistHistory([]);
+      renderDistHistory();
+      return;
+    }
+    const btn = event.target.closest('.preset-chip[data-km]');
+    if (!btn) return;
+    const km = btn.dataset.km;
+    if (distInput) distInput.value = km;
+    state.distance = km;
+    pushDistHistory(km);
+    renderResults({ animateRows: true });
+    triggerFlash($('#results-title'));
+  });
+  renderDistHistory();
+
+  // === S9: D08 Back-to-Top Capsule ===
+  $('#back-to-top')?.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: isReducedMotion() ? 'auto' : 'smooth' });
+  });
+
+
+  // === Mobile Collapsible Controls & Settings Panels (Smooth Accordion + Rotating Chevron) ===
+  $('#toggle-controls-btn')?.addEventListener('click', () => {
+    const aside = $('.controls');
+    const body = $('#controls-collapse-body');
+    const btn = $('#toggle-controls-btn');
+    if (!aside || !body || !btn) return;
+    const collapsed = aside.classList.toggle('is-collapsed');
+    body.classList.toggle('is-collapsed', collapsed);
+    btn.classList.toggle('is-collapsed', collapsed);
+    const lbl = btn.querySelector('.btn-label');
+    if (lbl) lbl.textContent = collapsed ? '展开' : '收起';
+    btn.setAttribute('aria-expanded', String(!collapsed));
+  });
+  $('#toggle-settings-btn')?.addEventListener('click', () => {
+    const body = $('#settings-collapse-body');
+    const btn = $('#toggle-settings-btn');
+    if (!body || !btn) return;
+    const collapsed = body.classList.toggle('is-collapsed');
+    btn.classList.toggle('is-collapsed', collapsed);
+    btn.setAttribute('aria-expanded', String(!collapsed));
+  });
+
+  $('#quick-pick-cities')?.addEventListener('click', () => {
+    const names = new Set(['北京', '上海', '广州', '深圳', '杭州', '成都']);
+    cities.filter(c => names.has(c.name)).forEach(c => state.selected.add(c.id));
+    renderCities();
+    renderResults({ animateRows: true });
+    triggerFlash($('#selected-count'));
+  });
+
+
+  // === S11: TCB Single-Icon Theme Toggle Button ===
+  $('#theme-toggle')?.addEventListener('click', event => {
+    const next = state.theme === 'dark' ? 'light' : 'dark';
+    applyThemeWithWave(next, event.currentTarget);
+  });
+
+
+  let updateModeSeg = () => {};
+  const modeSegGroup = $('[data-seg-group="mode"]');
+  if (modeSegGroup) {
+    updateModeSeg = setupSegIndicator(modeSegGroup, '.mode-tab.active', 'soft');
+    updateModeSeg(true);
+    modeSegGroup.addEventListener('click', event => {
+      const btn = event.target.closest('[data-mode]');
+      if (!btn) return;
+      const nextMode = btn.dataset.mode;
+      if (nextMode === state.mode) return;
+      state.mode = nextMode;
+      modeSegGroup.querySelectorAll('[data-mode]').forEach(b => {
+        const active = b.dataset.mode === state.mode;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      updateModeSeg(false);
+      if (state.mode === 'single' && state.selected.size > 1) {
+        state.selected = new Set([[...state.selected][0]]);
+      }
+      renderCities();
+      renderResults({ animateRows: true });
+    });
+  }
+
 })();

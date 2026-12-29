@@ -675,7 +675,7 @@ main {
 
 .city-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 7px 4px;
   padding: 4px 0;
 }
@@ -1138,7 +1138,7 @@ dialog[open]::backdrop {
 @media (max-width: 420px) {
   main { padding: 10px 8px 18px; }
   .controls, .results, #sources-view { padding: 12px 10px; }
-  .city-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .city-list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .result-actions { flex-wrap: wrap; }
 }
 
@@ -1558,3 +1558,1487 @@ html[data-theme="light"] .indep-line-item { color:var(--line-light, var(--text))
 .rule-tier-seg:nth-child(-n+5) { border-top: 0; }
 .rule-tier-seg:nth-child(5n+1) { border-left: 0; }
 .source-rule-copy { flex: 1 1 auto; min-width: 180px; }
+
+/* ==========================================================================
+   TCB Style S9 (D01 / D03 / D06 / D08 / D09 / D12) + D04 Compare
+   ========================================================================== */
+:root {
+  --glass-card-elevated: linear-gradient(180deg, rgba(28, 37, 52, 0.92), rgba(18, 24, 35, 0.95));
+  --sticky-cell-bg: #131926;
+}
+html[data-theme="light"] {
+  --glass-card-elevated: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 255, 0.94));
+  --sticky-cell-bg: #f7faff;
+}
+@supports (color: color-mix(in oklch, red, blue)) {
+  :root {
+    --mood-accent-soft: color-mix(in oklch, var(--mood-accent) 16%, transparent);
+    --mood-accent-hover: color-mix(in oklch, var(--mood-accent) 24%, transparent);
+    --mood-accent-border: color-mix(in oklch, var(--mood-accent) 42%, transparent);
+  }
+}
+.results[data-focal="true"], #sources-view[data-focal="true"] { background: var(--glass-card-elevated); }
+
+/* D08: Pure-CSS Scroll-Driven Progress Bar & Back-to-Top Capsule */
+.scroll-progress-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px;
+  background: linear-gradient(90deg, var(--mood-accent), color-mix(in srgb, var(--mood-accent) 55%, #34c759));
+  transform-origin: 0% 50%; transform: scaleX(0); pointer-events: none; z-index: 4;
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-progress-bar { animation: s9-scroll-progress linear both; animation-timeline: scroll(root); }
+  .back-to-top { animation: s9-fab-reveal linear both; animation-timeline: scroll(root); animation-range: 220px 400px; }
+}
+@keyframes s9-scroll-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes s9-fab-reveal {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); pointer-events: none; }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); pointer-events: auto; }
+}
+.back-to-top {
+  position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  z-index: 40; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--glass-popover-border);
+  background: var(--glass-popover); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+  color: var(--text); font-size: 12.5px; font-weight: 600; box-shadow: var(--glass-popover-shadow);
+  cursor: pointer; opacity: 0; pointer-events: none; transform: translate3d(0, 14px, 0);
+}
+
+/* D12: Quick Mileage Presets & Mini-SVG View Tabs */
+.distance-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.preset-chip {
+  padding: 4px 10px; border-radius: 999px; border: 1px solid var(--glass-tile-border, var(--glass-card-border));
+  background: var(--pill-track-bg, rgba(128, 128, 128, 0.1)); color: var(--muted);
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.preset-chip:hover { color: var(--text); border-color: var(--mood-accent-border); }
+.preset-chip.active { background: var(--mood-accent-soft); border-color: var(--mood-accent-border); color: var(--mood-accent); }
+.preset-chip:active { transform: scale(0.96); }
+.view-tab { display: inline-flex; align-items: center; gap: 6px; }
+.view-glyph { width: 15px; height: 13px; flex: 0 0 auto; opacity: 0.88; }
+
+/* D06: Progressive Collapsible City List Toggle */
+.city-list-toggle {
+  width: 100%; margin-top: 8px; padding: 7px 12px; border-radius: 10px;
+  border: 1px dashed var(--mood-accent-border); background: var(--mood-accent-soft);
+  color: var(--mood-accent); font-size: 12.5px; font-weight: 600; cursor: pointer;
+  transition: background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.city-list-toggle:hover { background: var(--mood-accent-hover, var(--mood-accent-soft)); }
+.city-list-toggle:active { transform: scale(0.98); }
+
+/* D09: Compact Quick-View Button & Native Popover */
+.matrix-rule-col { width: 68px; text-align: center; white-space: nowrap; }
+.rule-quick-btn {
+  padding: 4px 10px; border-radius: 999px; border: 1px solid var(--mood-accent-border);
+  background: var(--mood-accent-soft); color: var(--mood-accent); font-size: 12px; font-weight: 600;
+  cursor: pointer; white-space: nowrap; transition: background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.rule-quick-btn:hover { background: var(--mood-accent-hover, var(--mood-accent-soft)); }
+.rule-quick-btn:active { transform: scale(0.96); }
+.rule-popover {
+  margin: auto; width: min(540px, calc(100vw - 24px)); max-height: min(82dvh, 640px); overflow-y: auto;
+  padding: 18px 18px 16px; border-radius: 16px; border: 1px solid var(--glass-popover-border);
+  background: var(--glass-popover); backdrop-filter: blur(24px) saturate(170%); -webkit-backdrop-filter: blur(24px) saturate(170%);
+  box-shadow: var(--glass-popover-shadow); color: var(--text); opacity: 0; transform: translate3d(0, 10px, 0) scale(0.97);
+  transition: opacity 160ms var(--ease-out), transform 180ms var(--ease-out), display 160ms allow-discrete, overlay 160ms allow-discrete;
+}
+.rule-popover:popover-open { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+@starting-style { .rule-popover:popover-open { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.97); } }
+.rule-popover::backdrop { background: rgba(5, 10, 20, 0.48); backdrop-filter: blur(2px); }
+.rule-pop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.rule-pop-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rule-pop-title { margin: 0; font-size: 17px; font-weight: 700; }
+.rule-pop-eff { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rule-pop-close {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--glass-card-border);
+  background: var(--pill-track-bg, rgba(128,128,128,.12)); color: var(--text); font-size: 14px; cursor: pointer; display: grid; place-items: center;
+}
+.rule-pop-body { display: flex; flex-direction: column; gap: 12px; }
+.rule-pop-text { margin: 0; font-size: 13.5px; line-height: 1.62; color: var(--text); }
+.rule-pop-foot { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--glass-card-border); }
+.rule-pop-link { color: var(--mood-accent); font-size: 13px; font-weight: 600; text-decoration: none; }
+.rule-pop-link:hover { text-decoration: underline; }
+
+/* D04: Swiss High-Density Grid (Desktop Mileage Comparison Matrix ONLY) */
+@media (min-width: 721px) {
+  #fare-table.matrix-table { border-collapse: separate; border-spacing: 0; }
+  #fare-table.matrix-table th, #fare-table.matrix-table td { padding: 6px 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  #fare-table.matrix-table td:not(.matrix-city):not(.matrix-rule-col) { text-align: right; }
+}
+
+/* Disable S9 scroll-driven animations under app-level data-motion="off" */
+:root[data-motion="off"] .scroll-progress-bar,
+:root[data-motion="off"] .back-to-top,
+:root[data-motion="off"] .sources-table tbody tr { animation: none !important; }
+:root[data-motion="off"] .back-to-top { opacity: 0 !important; pointer-events: none !important; }
+
+/* ==========================================================================
+   Android & Mobile Responsive Overhaul (<= 720px)
+   ========================================================================== */
+@media (max-width: 720px) {
+  .topbar {
+    padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
+    gap: 6px 10px; align-items: center;
+  }
+  .topbar h1 { width: auto; flex: 1 1 auto; font-size: 16px; line-height: 1.2; margin: 0; }
+  .topbar .version { font-size: 11px; margin-left: auto; }
+  .topbar nav { order: 3; flex: 0 0 auto; }
+  .topbar .theme-switch { order: 4; margin-left: auto; }
+  main { padding: 10px max(10px, env(safe-area-inset-right, 0px)) calc(26px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
+  .workspace { gap: 12px; }
+  .controls, .results, #sources-view { padding: 12px; border-radius: 14px; }
+  .city-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .city-option { padding: 7px 4px; font-size: 12.5px; justify-content: center; }
+  .mode-switch { margin: 10px 0; }
+
+  /* Query & Matrix Table: Readable 13px + Sticky City Column + Smooth Horizontal Scroll */
+  .table-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  #fare-table.matrix-table, #fare-table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; }
+  #fare-table.matrix-table th, #fare-table.matrix-table td, #fare-table th, #fare-table td {
+    padding: 9px 10px; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  #fare-table.matrix-table .th-sort, #fare-table .th-sort { padding: 2px 3px; gap: 3px; font-size: 12.5px; }
+  #fare-table.matrix-table .sort-icon { font-size: 11px; }
+  #fare-table.matrix-table th.matrix-city, #fare-table.matrix-table td.matrix-city,
+  #fare-table th:first-child, #fare-table td:first-child {
+    position: sticky; left: 0; z-index: 2; min-width: 82px; background: var(--sticky-cell-bg);
+    box-shadow: 4px 0 10px rgba(0, 0, 0, 0.14);
+  }
+  #fare-table.matrix-table thead th.matrix-city, #fare-table thead th:first-child { z-index: 3; }
+  .matrix-km { font-size: 13px; }
+  .matrix-tag { display: inline-block; margin-left: 4px; padding: 1px 5px; font-size: 10.5px; }
+  .rule-quick-btn { padding: 5px 11px; font-size: 12px; }
+
+  /* Sources View: Transform 960px Desktop Table into Clean Single-Column Mobile Cards */
+  #sources-view .table-scroll { overflow-x: clip; }
+  .sources-table { min-width: 0 !important; width: 100% !important; display: block; border: 0; }
+  .sources-table thead { display: none; }
+  .sources-table tbody { display: flex; flex-direction: column; gap: 12px; }
+  .sources-table tbody tr {
+    display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px;
+    background: var(--glass-card); border: 1px solid var(--glass-card-border); box-shadow: var(--glass-card-shadow);
+  }
+  @supports (animation-timeline: view()) {
+    .sources-table tbody tr { animation: s9-mobile-card-in linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }
+  }
+  @keyframes s9-mobile-card-in {
+    from { opacity: 0.35; transform: translate3d(0, 18px, 0) scale(0.97); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  .sources-table td { display: block; width: 100% !important; padding: 0 !important; border: 0 !important; }
+  .sources-table td:nth-child(1) .city-cell { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+  .sources-table td:nth-child(1) .city-cell-name { font-size: 16px; }
+  .sources-table td:nth-child(2) .source-rule-cell { flex-direction: column; align-items: stretch; gap: 8px; }
+  .sources-table .rule-tier-strip { display: grid; width: 100%; grid-template-columns: repeat(var(--tier-cols, 5), minmax(0, 1fr)); }
+  .sources-table .source-rule-copy { min-width: 0; font-size: 13px; line-height: 1.55; }
+  .sources-table td:nth-child(3) { font-size: 12px; color: var(--muted); white-space: normal; }
+  .sources-table td:nth-child(3)::before { content: "规则生效："; color: var(--muted); }
+  .sources-table td:nth-child(4) { padding-top: 8px !important; border-top: 1px solid var(--glass-card-border) !important; font-size: 12.5px; }
+}
+@media (max-width: 390px) {
+  .city-list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .preset-chip { padding: 4px 8px; font-size: 11.5px; }
+}
+
+
+/* ==========================================================================
+   cha_module .tcb-toggle-chip Pattern: Replace Raw Checkboxes/Radios
+   (1px constant border + constant font-weight 550 = zero toggle jitter)
+   ========================================================================== */
+.city-option,
+.mode-switch label,
+.overflow-toggle,
+.dynamic-color-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--glass-card-border);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--muted);
+  font-weight: 550;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+html[data-theme="light"] .city-option,
+html[data-theme="light"] .mode-switch label,
+html[data-theme="light"] .overflow-toggle,
+html[data-theme="light"] .dynamic-color-label {
+  background: rgba(15, 23, 42, 0.04);
+}
+
+.city-option input,
+.mode-switch label input,
+.overflow-toggle input,
+.dynamic-color-label input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.city-option:active,
+.mode-switch label:active,
+.overflow-toggle:active,
+.dynamic-color-label:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .city-option:not(:has(input:checked)):hover,
+  .mode-switch label:not(:has(input:checked)):hover,
+  .overflow-toggle:not(:has(input:checked)):hover,
+  .dynamic-color-label:not(:has(input:checked)):hover {
+    border-color: var(--mood-accent-border);
+    background: var(--mood-accent-soft);
+    color: var(--text);
+  }
+  .city-option:has(input:checked):hover,
+  .mode-switch label:has(input:checked):hover,
+  .overflow-toggle:has(input:checked):hover,
+  .dynamic-color-label:has(input:checked):hover {
+    filter: brightness(1.08);
+  }
+}
+
+.city-option:has(input:checked),
+.mode-switch label:has(input:checked),
+.overflow-toggle:has(input:checked),
+.dynamic-color-label:has(input:checked) {
+  border-color: var(--mood-accent);
+  background: var(--mood-accent-soft);
+  color: var(--mood-accent);
+  box-shadow: inset 0 1px 0 var(--mood-rim);
+}
+
+.city-option:has(input:focus-visible),
+.mode-switch label:has(input:focus-visible),
+.overflow-toggle:has(input:focus-visible),
+.dynamic-color-label:has(input:focus-visible) {
+  outline: 2px solid var(--mood-accent);
+  outline-offset: 2px;
+}
+
+.mode-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mode-switch label {
+  flex: 1 1 0;
+  font-size: 13px;
+}
+.city-option {
+  width: 100%;
+  padding: 6px 4px;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+
+
+
+/* ==========================================================================
+   Polish: Stacked +N Cell, Unified City Button Column, Inline Range & Mobile Collapse
+   ========================================================================== */
+
+/* 1. +N / 封顶 stacked neatly underneath km, tighter row pitch */
+.matrix-cell-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  line-height: 1.06;
+  gap: 1px;
+}
+.matrix-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+}
+.matrix-sub {
+  display: block;
+  font-size: 9.5px;
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#fare-table.matrix-table th,
+#fare-table.matrix-table td {
+  padding: 5px 7px;
+  line-height: 1.15;
+}
+
+/* 2. Unified City Column surface + City Name as Rule Quick-View Button */
+:root { --sticky-cell-bg: #111722; }
+html[data-theme="light"] { --sticky-cell-bg: #f4f8ff; }
+
+#fare-table.matrix-table th.matrix-city,
+#fare-table.matrix-table td.matrix-city {
+  background: var(--sticky-cell-bg);
+  border-right: 1px solid var(--glass-card-border);
+}
+.city-rule-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  border-radius: 7px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.city-rule-btn:hover {
+  background: var(--mood-accent-soft);
+  color: var(--mood-accent);
+}
+.city-rule-btn:active { transform: scale(0.96); }
+
+/* 3. Inline 票价区间 x元-x元 间隔 x元 inside #view-switch */
+.matrix-controls-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.matrix-controls-inline[hidden] { display: none; }
+.matrix-controls-inline .inline-label { font-weight: 600; color: var(--text); }
+.matrix-controls-inline .inline-gap { margin-left: 6px; }
+.matrix-controls-inline input {
+  width: 46px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4. Mobile Collapsible Controls & Settings Panels */
+.mobile-collapse-bar { display: none; }
+.results-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#toggle-settings-btn { display: none; }
+
+@media (max-width: 720px) {
+  .mobile-collapse-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--glass-card-border);
+  }
+  .controls.is-collapsed .mobile-collapse-bar {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .controls.is-collapsed #query-form { display: none; }
+  .mobile-collapse-summary {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mobile-collapse-btn {
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--mood-accent-border);
+    background: var(--mood-accent-soft);
+    color: var(--mood-accent);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .results-title-row { width: 100%; }
+  #toggle-settings-btn { display: inline-flex; align-items: center; }
+  #view-switch.is-collapsed { display: none !important; }
+
+  /* Tighter mobile matrix cells with stacked +N */
+  #fare-table.matrix-table th,
+  #fare-table.matrix-table td {
+    padding: 5px 7px;
+    font-size: 12.5px;
+  }
+  #fare-table.matrix-table th.matrix-city,
+  #fare-table.matrix-table td.matrix-city {
+    min-width: 68px;
+    background: var(--sticky-cell-bg);
+    box-shadow: 2px 0 6px rgba(0, 0, 0, 0.12);
+  }
+  .matrix-cell-stack { align-items: center; }
+  .matrix-controls-inline input {
+    width: 48px;
+    padding: 3px 4px;
+    font-size: 13px;
+  }
+}
+
+/* ==========================================================================
+   Compact Matrix Cell: Left Big Number + Right Stacked (km / +N)
+   ========================================================================== */
+.matrix-cell-grid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  line-height: 1;
+}
+.matrix-cell-grid .matrix-km {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.matrix-meta {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  line-height: 1;
+  gap: 1px;
+}
+.matrix-meta .matrix-unit {
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.matrix-meta .matrix-sub {
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+#fare-table.matrix-table th,
+#fare-table.matrix-table td {
+  padding: 4px 5px;
+}
+#fare-table.matrix-table .th-sort {
+  padding: 1px 2px;
+  gap: 2px;
+}
+#fare-table.matrix-table .sort-icon svg {
+  width: 10px;
+  height: 10px;
+}
+
+@media (max-width: 720px) {
+  #fare-table.matrix-table th,
+  #fare-table.matrix-table td {
+    padding: 4px 4px;
+    font-size: 12px;
+  }
+  .matrix-cell-grid {
+    justify-content: center;
+    gap: 1.5px;
+  }
+  .matrix-cell-grid .matrix-km {
+    font-size: 14px;
+  }
+  .matrix-meta .matrix-unit,
+  .matrix-meta .matrix-sub {
+    font-size: 8.5px;
+  }
+  #fare-table.matrix-table th.matrix-city,
+  #fare-table.matrix-table td.matrix-city {
+    min-width: 60px;
+    padding: 4px 6px;
+  }
+}
+
+/* Full-bleed city cell button (entire td.matrix-city is touch/click target) */
+#fare-table.matrix-table td.matrix-city {
+  padding: 0 !important;
+  height: 1px; /* allows child height: 100% in table cells */
+}
+#fare-table.matrix-table td.matrix-city .city-rule-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  margin: 0;
+  border-radius: 0;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  #fare-table.matrix-table td.matrix-city .city-rule-btn {
+    min-height: 36px;
+    padding: 6px 7px;
+  }
+}
+
+/* Center-align every cell horizontally and vertically in #fare-table */
+#fare-table th,
+#fare-table td,
+#fare-table.matrix-table th,
+#fare-table.matrix-table td,
+#fare-table.matrix-table thead th.matrix-city,
+#fare-table.matrix-table td.matrix-city,
+#fare-table.matrix-table td:not(.matrix-city):not(.matrix-rule-col) {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+#fare-table .th-sort,
+#fare-table th.matrix-city .th-sort {
+  justify-content: center !important;
+  margin-left: 0 !important;
+}
+#fare-table.matrix-table td.matrix-city .city-rule-btn {
+  justify-content: center;
+  text-align: center;
+}
+.matrix-cell-grid {
+  justify-content: center;
+}
+
+/* ==========================================================================
+   TCB Style S10 Strict Motion Pass
+   ========================================================================== */
+
+/* 1. Smooth Grid Accordion + Rotating SVG Chevron for Mobile Collapsible Panels */
+.collapse-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 240ms var(--ease-drawer), opacity 180ms var(--ease-out);
+}
+.collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+.collapse-chevron {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 auto;
+  transition: transform 220ms var(--ease-out);
+}
+.mobile-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.mobile-collapse-btn:active { transform: scale(0.96); }
+.mobile-collapse-btn.is-collapsed .collapse-chevron {
+  transform: rotate(180deg);
+}
+@media (max-width: 720px) {
+  /* Override earlier hard display:none with smooth animated collapse */
+  .controls.is-collapsed #query-form { display: block !important; }
+  #view-switch.is-collapsed { display: flex !important; }
+  .collapse-body.is-collapsed {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* 2. D06 City List Expand Stagger (WAVE_DELAYS = 0..140ms) */
+@keyframes s10-chip-enter {
+  from { opacity: 0; transform: translate3d(0, 7px, 0) scale(0.96); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.city-option.chip-enter {
+  animation: s10-chip-enter 200ms var(--ease-out) both;
+}
+
+/* 3. D08 Progressive Sticky Glass Topbar Intensification on Scroll */
+@supports (animation-timeline: scroll()) {
+  .topbar {
+    animation: s10-topbar-scroll linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0px 140px;
+  }
+}
+@keyframes s10-topbar-scroll {
+  from {
+    box-shadow: var(--glass-rail-shadow);
+  }
+  to {
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36), inset 0 1px 0 var(--mood-rim);
+    border-bottom-color: var(--mood-accent-border);
+  }
+}
+
+/* 4. D09 Native Popover Asymmetric Timing (160ms in / 110ms out) + Backdrop Fade */
+.rule-popover {
+  transition:
+    opacity 110ms var(--ease-out),
+    transform 110ms var(--ease-out),
+    display 110ms allow-discrete,
+    overlay 110ms allow-discrete;
+}
+.rule-popover:popover-open {
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 180ms var(--ease-out),
+    display 160ms allow-discrete,
+    overlay 160ms allow-discrete;
+}
+.rule-popover::backdrop {
+  opacity: 0;
+  transition: opacity 110ms var(--ease-out), display 110ms allow-discrete, overlay 110ms allow-discrete;
+}
+.rule-popover:popover-open::backdrop {
+  opacity: 1;
+  transition: opacity 160ms var(--ease-out), display 160ms allow-discrete, overlay 160ms allow-discrete;
+}
+@starting-style {
+  .rule-popover:popover-open::backdrop { opacity: 0; }
+}
+
+/* 5. D12 & .tcb-toggle-chip Hover Lift (pointer: fine only) + Active Mood Glow */
+.view-glyph {
+  transition: transform 200ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+.view-tab.active .view-glyph {
+  transform: scale(1.08);
+  opacity: 1;
+}
+.city-option:has(input:checked),
+.mode-switch label:has(input:checked),
+.overflow-toggle:has(input:checked),
+.dynamic-color-label:has(input:checked),
+.preset-chip.active {
+  box-shadow: 0 2px 10px var(--mood-glow, transparent), inset 0 1px 0 var(--mood-rim);
+}
+@media (hover: hover) and (pointer: fine) {
+  .preset-chip:hover,
+  .city-option:hover,
+  .mode-switch label:hover,
+  .overflow-toggle:hover,
+  .dynamic-color-label:hover,
+  .city-list-toggle:hover,
+  .mobile-collapse-btn:hover {
+    transform: translate3d(0, -1.5px, 0);
+  }
+  .preset-chip:active,
+  .city-option:active,
+  .mode-switch label:active,
+  .overflow-toggle:active,
+  .dynamic-color-label:active,
+  .city-list-toggle:active,
+  .mobile-collapse-btn:active {
+    transform: scale(0.96);
+  }
+}
+
+/* 6. Respect app-level data-motion="off" across all S10 animations */
+:root[data-motion="off"] .topbar,
+:root[data-motion="off"] .collapse-body,
+:root[data-motion="off"] .collapse-chevron,
+:root[data-motion="off"] .city-option.chip-enter,
+:root[data-motion="off"] .rule-popover,
+:root[data-motion="off"] .rule-popover::backdrop,
+:root[data-motion="off"] .view-glyph {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ==========================================================================
+   Controls Polish: Inline Label+Collapse, Clear Button, History Row, City Toolbar
+   ========================================================================== */
+.distance-label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.distance-label-row .field-label {
+  margin: 0;
+  flex: 0 0 auto;
+}
+.selected-count-pill {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+#toggle-controls-btn { display: none; }
+
+.distance-field {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.distance-field input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.clear-distance-btn {
+  flex: 0 0 auto;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-card-border);
+  background: var(--pill-track-bg, rgba(128,128,128,.1));
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.clear-distance-btn:hover {
+  color: var(--text);
+  border-color: var(--mood-accent-border);
+  background: var(--mood-accent-soft);
+}
+.clear-distance-btn:active { transform: scale(0.96); }
+
+/* Search Mileage History Row + Right-Aligned Clear History Button */
+.distance-history {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+}
+.distance-history[hidden] { display: none; }
+.history-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.history-clear-btn {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-card-border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.history-clear-btn:hover { color: var(--danger, #f85149); border-color: var(--danger, #f85149); }
+.history-clear-btn:active { transform: scale(0.96); }
+
+/* Compact mode-switch (no legend heading) */
+.mode-switch {
+  padding: 8px 0 0;
+  margin: 10px 0 8px;
+}
+
+/* City search + Select All + Clear on one row */
+.city-toolbar {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.city-toolbar .search-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 !important;
+}
+.city-toolbar button {
+  flex: 0 0 auto;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-card-border);
+  background: var(--pill-track-bg, rgba(128,128,128,.1));
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.city-toolbar button:hover { border-color: var(--mood-accent-border); background: var(--mood-accent-soft); color: var(--mood-accent); }
+.city-toolbar button:active { transform: scale(0.96); }
+
+@media (max-width: 720px) {
+  #toggle-controls-btn { display: inline-flex; }
+  .controls.is-collapsed .distance-label-row { margin-bottom: 0; }
+}
+
+/* Clean De-AI-Slop Empty State replacing old 8-paragraph tutorial */
+.query-tutorial {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 36px 16px;
+  text-align: center;
+}
+.query-tutorial[hidden] { display: none; }
+.empty-prompt {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.empty-cta {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--mood-accent-border);
+  background: var(--mood-accent-soft);
+  color: var(--mood-accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.empty-cta:hover { background: var(--mood-accent-hover, var(--mood-accent-soft)); transform: translate3d(0, -1.5px, 0); }
+.empty-cta:active { transform: scale(0.96); }
+
+/* ==========================================================================
+   TCB Style S11: Single-Icon Theme Toggle Button + Compact Single-Row Mobile Topbar
+   ========================================================================== */
+.theme-icon-btn {
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--glass-rail-border, var(--glass-card-border));
+  background: var(--pill-track-bg, rgba(255, 255, 255, 0.06));
+  color: var(--text);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  margin-left: auto;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.theme-icon-btn:active { transform: scale(0.93); }
+@media (hover: hover) and (pointer: fine) {
+  .theme-icon-btn:hover {
+    border-color: var(--mood-accent-border);
+    background: var(--mood-accent-soft);
+    color: var(--mood-accent);
+    transform: translate3d(0, -1.5px, 0);
+  }
+  .theme-icon-btn:active { transform: scale(0.93); }
+}
+.theme-icon-btn .theme-glyph {
+  grid-area: 1 / 1;
+  width: 16px;
+  height: 16px;
+  transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-out);
+}
+/* Dark mode shows Sun (click to switch to Light); Light mode shows Moon (click to switch to Dark) */
+html[data-theme="dark"] .theme-icon-btn .icon-sun { opacity: 1; transform: rotate(0deg) scale(1); }
+html[data-theme="dark"] .theme-icon-btn .icon-moon { opacity: 0; transform: rotate(-45deg) scale(0.7); pointer-events: none; }
+html[data-theme="light"] .theme-icon-btn .icon-sun { opacity: 0; transform: rotate(45deg) scale(0.7); pointer-events: none; }
+html[data-theme="light"] .theme-icon-btn .icon-moon { opacity: 1; transform: rotate(0deg) scale(1); }
+
+@media (max-width: 720px) {
+  .topbar {
+    flex-wrap: nowrap !important;
+    gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
+  }
+  .topbar h1 {
+    flex: 0 0 auto;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .topbar nav {
+    order: 0 !important;
+    margin-left: auto;
+  }
+  .topbar .theme-icon-btn {
+    order: 0 !important;
+    margin-left: 0;
+  }
+}
+:root[data-motion="off"] .theme-icon-btn,
+:root[data-motion="off"] .theme-icon-btn .theme-glyph {
+  transition: none !important;
+}
+
+/* ==========================================================================
+   Polish 4 Items: Centered No-Box Empty State, Fixed City Col Width, Chart-Only Options
+   ========================================================================== */
+
+/* 1. Clean centered empty state (zero nested box-in-box border) */
+.query-tutorial {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 auto !important;
+  min-height: 200px;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 40px 16px !important;
+}
+
+/* 2. Fixed city column width (other columns flex dynamically) */
+#fare-table.matrix-table th.matrix-city,
+#fare-table.matrix-table td.matrix-city {
+  width: 86px !important;
+  min-width: 86px !important;
+  max-width: 86px !important;
+  box-sizing: border-box;
+}
+@media (max-width: 720px) {
+  #fare-table.matrix-table th.matrix-city,
+  #fare-table.matrix-table td.matrix-city {
+    width: 68px !important;
+    min-width: 68px !important;
+    max-width: 68px !important;
+  }
+}
+
+/* 3. Ensure .chart-options respects [hidden] */
+.chart-options[hidden] { display: none !important; }
+
+/* Special City Row: 上海·旧 & 天津 split 1 row 50/50 with distinctive dashed border */
+.city-special-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.city-option.special-city {
+  border-style: dashed;
+  border-width: 1px;
+  border-color: rgba(245, 158, 11, 0.45);
+  background:
+    repeating-linear-gradient(-45deg, transparent 0 5px, rgba(245, 158, 11, 0.05) 5px 10px),
+    rgba(245, 158, 11, 0.06);
+  color: var(--warn, #f59e0b);
+}
+html[data-theme="light"] .city-option.special-city {
+  border-color: rgba(180, 83, 9, 0.45);
+  background:
+    repeating-linear-gradient(-45deg, transparent 0 5px, rgba(180, 83, 9, 0.05) 5px 10px),
+    rgba(245, 158, 11, 0.08);
+  color: #b45309;
+}
+.city-option.special-city:has(input:checked) {
+  border-style: dashed;
+  border-color: var(--warn, #f59e0b);
+  background:
+    repeating-linear-gradient(-45deg, transparent 0 5px, rgba(245, 158, 11, 0.12) 5px 10px),
+    rgba(245, 158, 11, 0.18);
+  color: var(--warn, #f59e0b);
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.22), inset 0 1px 0 var(--mood-rim);
+}
+html[data-theme="light"] .city-option.special-city:has(input:checked) {
+  border-color: #b45309;
+  color: #92400e;
+}
+
+/* Tight fixed city column width: just enough for 4-char city names (乌鲁木齐/呼和浩特) */
+#fare-table.matrix-table th.matrix-city,
+#fare-table.matrix-table td.matrix-city {
+  width: 66px !important;
+  min-width: 66px !important;
+  max-width: 66px !important;
+}
+#fare-table.matrix-table td.matrix-city .city-rule-btn {
+  padding: 5px 4px;
+  font-size: 12.5px;
+}
+@media (max-width: 720px) {
+  #fare-table.matrix-table th.matrix-city,
+  #fare-table.matrix-table td.matrix-city {
+    width: 58px !important;
+    min-width: 58px !important;
+    max-width: 58px !important;
+  }
+  #fare-table.matrix-table td.matrix-city .city-rule-btn {
+    padding: 5px 3px;
+    font-size: 12px;
+  }
+}
+
+/* Minimal fixed column width for 最高 column */
+#fare-table.matrix-table th.matrix-max-col,
+#fare-table.matrix-table td.matrix-max {
+  width: 52px !important;
+  min-width: 52px !important;
+  max-width: 52px !important;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  #fare-table.matrix-table th.matrix-max-col,
+  #fare-table.matrix-table td.matrix-max {
+    width: 46px !important;
+    min-width: 46px !important;
+    max-width: 46px !important;
+  }
+}
+
+/* Chart Options: Segmented Scale Switcher (比例|数值) + Compact Inline 间隔 []公里 */
+.chart-options {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.chart-options .inline-label { font-weight: 600; color: var(--text); }
+.seg-group-sm {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--pill-track-bg, rgba(128, 128, 128, 0.12));
+  border: 1px solid var(--glass-card-border);
+}
+.scale-tab {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 160ms var(--ease-out);
+}
+.scale-tab.active { color: var(--mood-accent); }
+.km-step-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.km-step-inline input {
+  width: 46px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 720px) {
+  .km-step-inline input {
+    width: 48px;
+    padding: 3px 4px;
+    font-size: 13px;
+  }
+}
+
+/* Merge 数据来源 + 日期 + 搜索框 into one clean horizontal row */
+.source-heading {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  margin-bottom: 12px !important;
+}
+.source-heading h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  white-space: nowrap;
+}
+.source-date-pill {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--pill-track-bg, rgba(128,128,128,.12));
+  border: 1px solid var(--glass-card-border);
+}
+.source-heading .source-search {
+  flex: 1 1 auto;
+  min-width: 100px;
+  max-width: 300px;
+  margin: 0 0 0 auto !important;
+}
+@media (max-width: 720px) {
+  .source-heading h2 { font-size: 15px; }
+  .source-date-pill { font-size: 10.5px; padding: 2px 6px; }
+  .source-heading .source-search { max-width: none; padding: 6px 10px; font-size: 13px; }
+}
+
+/* Mobile Native-Scale Chart Readability (360x340 1:1 viewBox) */
+@media (max-width: 720px) {
+  .chart-svg {
+    width: 100%;
+    height: auto;
+    min-height: 290px;
+  }
+  .chart-tick,
+  .chart-axis-title {
+    font-size: 11px !important;
+  }
+  .chart-line {
+    stroke-width: 2.2 !important;
+  }
+  .chart-legend {
+    gap: 6px 12px !important;
+    font-size: 12px !important;
+    margin-top: 8px !important;
+  }
+}
+
+/* Emphasized Chart Tooltip Header ("6元" / "16 km") */
+.chart-tip-head {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--mood-accent);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--glass-card-border);
+}
+.chart-tip-body {
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mobile: Merge [表格|折线图] and 票价区间 [2]元–[10]元 间隔 [1]元 into one compact row */
+@media (max-width: 720px) {
+  #view-switch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  #view-switch [data-seg-group="view"] {
+    flex: 0 0 auto;
+    padding: 2px;
+  }
+  #view-switch .view-tab {
+    padding: 4px 7px;
+    font-size: 11.5px;
+    gap: 3px;
+  }
+  #view-switch .view-glyph {
+    width: 12px;
+    height: 11px;
+  }
+  #view-switch .matrix-controls-inline {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 2px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  #view-switch .matrix-controls-inline .inline-gap {
+    margin-left: 4px;
+  }
+  #view-switch .matrix-controls-inline input {
+    width: 28px;
+    min-width: 28px;
+    padding: 2px 2px;
+    font-size: 12px;
+    height: 24px;
+  }
+  #view-switch .chart-options {
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   Watermark-Titled 3-Block Controls + Single-Row Results Topbar
+   ========================================================================== */
+.ctrl-block {
+  position: relative;
+  overflow: clip;
+  padding: 10px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--glass-card-border);
+}
+html[data-theme="light"] .ctrl-block {
+  background: rgba(15, 23, 42, 0.02);
+}
+.ctrl-block + .ctrl-block,
+.collapse-body .ctrl-block {
+  margin-top: 8px;
+}
+.tcb-watermark {
+  position: absolute;
+  right: 8px;
+  top: 2px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: var(--text);
+  opacity: 0.055;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+html[data-theme="light"] .tcb-watermark { opacity: 0.065; }
+.ctrl-block > :not(.tcb-watermark) { position: relative; z-index: 1; }
+
+/* Block 1: Mileage single-row */
+.ctrl-mileage .distance-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ctrl-mileage .distance-field input {
+  flex: 0 0 74px;
+  width: 74px;
+  text-align: center;
+  padding: 6px 6px;
+}
+.ctrl-mileage .clear-distance-btn,
+.ctrl-mileage .primary-button {
+  height: 34px;
+  padding: 0 12px;
+}
+.ctrl-mileage .selected-count-pill {
+  margin-left: auto;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* Block 2: Cities toolbar with compact [单城|多城] segmented pill */
+.mode-seg { flex: 0 0 auto; }
+.mode-tab {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 160ms var(--ease-out);
+}
+.mode-tab.active { color: var(--mood-accent); }
+.ctrl-cities .city-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.ctrl-cities .city-toolbar .search-field {
+  flex: 1 1 auto;
+  min-width: 64px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+}
+.ctrl-cities .city-toolbar > button {
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+/* Block 3: City groups single-row when empty */
+.ctrl-groups .group-save-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.ctrl-groups .group-save-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 9px;
+  font-size: 12.5px;
+}
+.group-count-pill {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ctrl-groups .group-list { margin-top: 8px; }
+.ctrl-groups .group-list:empty { display: none; margin-top: 0; }
+
+/* Results Topbar: Merged single row, no redundant "票价对比" heading */
+.results-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.results-top-bar #view-switch {
+  margin: 0 !important;
+  flex: 1 1 auto;
+}
+.results-top-bar .result-actions {
+  margin: 0;
+}
+.results-top-bar .result-actions[hidden] { display: none !important; }
+
+@media (max-width: 720px) {
+  .controls { padding: 8px !important; }
+  .ctrl-block { padding: 8px; }
+  .ctrl-mileage .distance-field input { flex: 0 0 62px; width: 62px; }
+  .ctrl-mileage .clear-distance-btn,
+  .ctrl-mileage .primary-button { padding: 0 10px; height: 32px; font-size: 12.5px; }
+  .mode-tab { padding: 3px 6px; font-size: 11.5px; }
+  .ctrl-cities .city-toolbar > button { padding: 0 7px; font-size: 11.5px; }
+}
+
+/* Larger, bolder TCB architectural watermark titles */
+.tcb-watermark {
+  font-size: 42px;
+  right: 6px;
+  top: -4px;
+  opacity: 0.08;
+  letter-spacing: 0.04em;
+}
+html[data-theme="light"] .tcb-watermark { opacity: 0.085; }
+.ctrl-cities .tcb-watermark {
+  font-size: 54px;
+  top: -6px;
+}
+
+/* Fully visible, unclipped, mood-tinted TCB watermarks */
+.tcb-watermark {
+  top: 50%;
+  bottom: auto;
+  right: 10px;
+  transform: translateY(-50%);
+  font-size: 32px;
+  color: var(--mood-accent);
+  opacity: 0.14;
+  line-height: 1;
+}
+html[data-theme="light"] .tcb-watermark {
+  opacity: 0.13;
+}
+.ctrl-cities .tcb-watermark {
+  top: auto;
+  bottom: 8px;
+  transform: none;
+  font-size: 52px;
+  opacity: 0.12;
+}
+
+/* ==========================================================================
+   TCB S11 Unified Liquid Glass Button System (All 11 Utility Button Groups)
+   ========================================================================== */
+:root {
+  --glass-btn-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.04));
+  --glass-btn-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+  --glass-btn-border: rgba(255, 255, 255, 0.13);
+  --glass-btn-shadow: 0 3px 10px rgba(0, 0, 0, 0.28), inset 0 1px 0 var(--mood-rim);
+  --glass-btn-shadow-hover: 0 5px 14px rgba(0, 0, 0, 0.34), inset 0 1px 0 var(--mood-rim);
+}
+html[data-theme="light"] {
+  --glass-btn-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(240, 245, 255, 0.84));
+  --glass-btn-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(235, 242, 255, 0.92));
+  --glass-btn-border: rgba(15, 23, 42, 0.11);
+  --glass-btn-shadow: 0 3px 10px rgba(15, 23, 42, 0.07), inset 0 1px 0 var(--mood-rim);
+  --glass-btn-shadow-hover: 0 5px 14px rgba(15, 23, 42, 0.11), inset 0 1px 0 var(--mood-rim);
+}
+
+/* Neutral Liquid Glass Buttons */
+.theme-icon-btn,
+.clear-distance-btn,
+.ctrl-cities .city-toolbar > button,
+#group-save,
+.group-item button,
+#export-csv,
+.history-clear-btn,
+.detail-button,
+.rule-pop-close {
+  background: var(--glass-btn-bg);
+  border: 1px solid var(--glass-btn-border);
+  box-shadow: var(--glass-btn-shadow);
+  transition: background 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+/* Mood-Tinted Liquid Glass Buttons */
+.mobile-collapse-btn,
+.city-list-toggle,
+.empty-cta {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mood-accent) 22%, rgba(255, 255, 255, 0.08)), color-mix(in srgb, var(--mood-accent) 12%, transparent));
+  border-color: var(--mood-accent-border);
+  box-shadow: 0 3px 12px var(--mood-glow, rgba(0, 0, 0, 0.18)), inset 0 1px 0 var(--mood-rim);
+  transition: background 150ms var(--ease-out), border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 140ms var(--ease-out);
+}
+html[data-theme="light"] .mobile-collapse-btn,
+html[data-theme="light"] .city-list-toggle,
+html[data-theme="light"] .empty-cta {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mood-accent) 14%, rgba(255, 255, 255, 0.92)), color-mix(in srgb, var(--mood-accent) 8%, rgba(245, 249, 255, 0.85)));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-icon-btn:hover,
+  .clear-distance-btn:hover,
+  .ctrl-cities .city-toolbar > button:hover,
+  #group-save:hover,
+  .group-item button:hover,
+  #export-csv:hover:not(:disabled),
+  .detail-button:hover,
+  .rule-pop-close:hover {
+    background: var(--glass-btn-bg-hover);
+    border-color: var(--mood-accent-border);
+    box-shadow: var(--glass-btn-shadow-hover);
+    transform: translate3d(0, -1.5px, 0);
+  }
+  .history-clear-btn:hover {
+    background: var(--glass-btn-bg-hover);
+    box-shadow: var(--glass-btn-shadow-hover);
+    transform: translate3d(0, -1.5px, 0);
+  }
+  .mobile-collapse-btn:hover,
+  .city-list-toggle:hover,
+  .empty-cta:hover {
+    box-shadow: 0 5px 16px var(--mood-glow, rgba(0, 0, 0, 0.22)), inset 0 1px 0 var(--mood-rim);
+    transform: translate3d(0, -1.5px, 0);
+  }
+}
+
+.theme-icon-btn:active,
+.clear-distance-btn:active,
+.ctrl-cities .city-toolbar > button:active,
+#group-save:active,
+.group-item button:active,
+#export-csv:active:not(:disabled),
+.history-clear-btn:active,
+.detail-button:active,
+.rule-pop-close:active,
+.mobile-collapse-btn:active,
+.city-list-toggle:active,
+.empty-cta:active {
+  transform: scale(0.96);
+}
+
+/* Center all 3 control block watermarks (里程 / 城市 / 城市组) */
+.tcb-watermark,
+.ctrl-cities .tcb-watermark {
+  left: 50%;
+  right: auto;
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  white-space: nowrap;
+}
+.mode-tab { padding: 3px 6px; font-size: 11.5px; }
+.ctrl-cities .city-toolbar > button { padding: 0 7px; }
