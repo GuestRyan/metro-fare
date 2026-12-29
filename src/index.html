@@ -6,6 +6,12 @@
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="data:,">
   <title>城市轨道交通票价查询软件</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&family=Noto+Sans+SC:wght@300..800&display=swap">
+
   <style>__STYLES__</style>
 </head>
 <body>
@@ -15,6 +21,7 @@
     <span class="aurora-orb aurora-orb-3"></span>
   </div>
   <header class="topbar">
+    <span class="topbar-spotlight-bar" aria-hidden="true"></span>
     <h1>城市轨道交通票价查询</h1>
     <nav aria-label="页面导航">
       <button class="nav active" data-view="query" aria-current="page">票价查询</button>
@@ -63,10 +70,11 @@
           </div>
         </form>
       </aside>
-      <section class="results" aria-labelledby="results-title">
+      <section class="results" data-focal="true" aria-labelledby="results-title">
         <div class="results-heading">
           <h2 id="results-title">票价查询</h2>
           <div class="result-actions">
+            <label class="overflow-toggle" title="关闭时按各城市线网最高票价封顶；开启后按续程规则继续向外推算"><input type="checkbox" id="allow-overflow">允许溢出</label>
             <label for="sort" class="sr-only">排序</label>
             <select id="sort">
               <option value="fare">票价从低到高</option>
@@ -130,7 +138,7 @@
         <section id="rule-detail" class="rule-panel" aria-labelledby="rule-title" hidden></section>
       </section>
     </div>
-    <section id="sources-view" hidden>
+    <section id="sources-view" data-focal="true" hidden>
       <div class="source-heading">
         <h2>数据来源</h2>
         <span id="source-date"></span>
@@ -145,13 +153,6 @@
       </div>
     </section>
   </main>
-  <dialog id="source-dialog" aria-labelledby="dialog-title">
-    <div class="dialog-head">
-      <h2 id="dialog-title"></h2>
-      <button id="close-dialog" aria-label="关闭来源详情">关闭</button>
-    </div>
-    <div id="dialog-body"></div>
-  </dialog>
   <script>__DATA__</script>
   <script>__ENGINE__</script>
   <script>__APP__</script>

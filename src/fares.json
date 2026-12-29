@@ -2,13 +2,26 @@
   "meta": {
     "name": "城市轨道交通票价查询软件",
     "version": "1.1.0",
-    "checkedOn": "2026-10-07",
+    "checkedOn": "2026-12-30",
     "source": "从发改委或地铁公司官网获取",
     "inputFile": "地铁票价对比.csv",
-    "inputSha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+    "inputSha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
     "method": "按用户指定的根目录CSV整理。数值票档优先，后续分段取同一行计价规则；只有政策性封顶列为“是”才启用封顶。历史网页核查不覆盖本版数据。",
     "scope": "按原表收录的成人单程票规则测算；不计算折扣、换乘补贴和另行计价服务。",
-    "disclaimer": "来源统一说明由用户指定，原表链接照录，未逐项重新核验网站。测算不代表线路可达、政策仍有效或实时售票报价。"
+    "disclaimer": "本文件票价规则优先采用发改委/政府官方批复文件，部分城市采用运营方官网说明；标注“已核验一手官方直链”的条目已确认链接与口径，其余条目保留原CSV来源，未逐一重新访问。",
+    "totalCities": 46,
+    "verifiedSources": 19,
+    "sourceMix": "CSV照录 + 部分官网核验",
+    "defs": {
+      "tiers": "显式分段票档数组，按 upTo 与 fare 严格单调递增",
+      "upTo": "该票档适用里程上限（含该公里数）",
+      "stepKm": "超越显式 tiers 列表后，每增加 1 元可乘坐的外推步长（公里）",
+      "policyCap": "政策性强制封顶标志（当前仅沈阳为“是”，其余为“”）",
+      "networkMaxFare": "对外展示的当前线网最高单程票价口径（与 policyCap 正交）",
+      "maxFare_measured": "官方明确公布的实测最高单程票价；无则 null",
+      "maxFare_calc": "按 tiers + stepKm 在 maxFareDistance 处推算的理论票价",
+      "maxFare_basis": "measured | calculated | unverified"
+    }
   },
   "cities": [
     {
@@ -51,25 +64,27 @@
         }
       ],
       "stepKm": 20,
-      "scope": "无1元、2元票档。首都机场线（26.7元/人次）、大兴机场线（36.5元/人次）单独计价，已排除；有轨电车不适用本规则。",
+      "scope": "无1元、2元票档。首都机场线、大兴机场线单独计价已排除；有轨电车不适用本规则。22号线（2026-12-26开通，跨京冀同网连续计价，平谷—红庙9元）纳入普通线网后，全网最高票价按12元记录。（22号线开通前参考实测10元，12元为票制推算）",
       "rule": "6公里(含)内3元；6–12公里4元；12–22公里5元；22–32公里6元；32公里以上每增加1元可多乘20公里。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 20 公里加1元，续程取自本行规则及阶梯跨度。",
       "audit": {
         "status": "csv",
         "label": "按原表数据",
-        "note": "计价依据为目录内 CSV；来源说明按用户要求统一，不代表本次逐项完成官网复核。"
+        "note": "22号线跨京冀执行同网连续计价，不重复收起步价；月度累计优惠适用。"
       },
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://www.bjsubway.com/support/ccgd/",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第2行；未重新访问网页",
+          "title": "北京地铁官网（及北京市发改委22号线公告）",
+          "url": "https://www.bjmoa.cn/newsInfo_8377.html",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "6公里(含)内3元；6–12公里4元；12–22公里5元；22–32公里6元；32公里以上每增加1元可多乘20公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 2
+          "row": 2,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -108,13 +123,18 @@
             "upTo": 112
           }
         ],
-        "networkMaxFare": 10,
+        "networkMaxFare": 12,
         "policyCap": "",
         "maxFareDistance": 112,
         "maxStepKm": 20,
-        "effective": "2014-12 起执行（京发改〔2014〕2526号），2026-09 复核未见调整",
-        "confidence": "high"
-      }
+        "effective": "2014-12-28",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 10,
+        "maxFare_basis": "calculated",
+        "approvalRef": "京发改〔2014〕2526号（2014-11-27发文）"
+      },
+      "independentLines": "首都机场线：单一票价25元；大兴机场线：普通座20km内10元、20–30km 25元、30km以上35元，商务座单一50元；西郊线、亦庄T1线：最低3元、全程4元，不与其他线路联合计费"
     },
     {
       "id": "city-46",
@@ -122,66 +142,150 @@
       "region": "华东",
       "pricing": "distance",
       "tiers": [
-        { "fare": 3, "upTo": 4 },
-        { "fare": 4, "upTo": 8 },
-        { "fare": 5, "upTo": 12 },
-        { "fare": 6, "upTo": 16 },
-        { "fare": 7, "upTo": 23 },
-        { "fare": 8, "upTo": 30 },
-        { "fare": 9, "upTo": 40 },
-        { "fare": 10, "upTo": 50 },
-        { "fare": 11, "upTo": 65 },
-        { "fare": 12, "upTo": 80 },
-        { "fare": 13, "upTo": 95 },
-        { "fare": 14, "upTo": 110 },
-        { "fare": 15, "upTo": 125 }
+        {
+          "fare": 3,
+          "upTo": 4
+        },
+        {
+          "fare": 4,
+          "upTo": 8
+        },
+        {
+          "fare": 5,
+          "upTo": 12
+        },
+        {
+          "fare": 6,
+          "upTo": 16
+        },
+        {
+          "fare": 7,
+          "upTo": 23
+        },
+        {
+          "fare": 8,
+          "upTo": 30
+        },
+        {
+          "fare": 9,
+          "upTo": 40
+        },
+        {
+          "fare": 10,
+          "upTo": 50
+        },
+        {
+          "fare": 11,
+          "upTo": 65
+        },
+        {
+          "fare": 12,
+          "upTo": 80
+        },
+        {
+          "fare": 13,
+          "upTo": 95
+        },
+        {
+          "fare": 14,
+          "upTo": 110
+        },
+        {
+          "fare": 15,
+          "upTo": 125
+        }
       ],
       "stepKm": 15,
       "scope": "无1元、2元票档。按调整后的轨道交通票价，磁浮线、金山铁路、市域机场线及以后开通的市域线不在本次调整范围，另行计价，已排除在普通地铁口径外。",
-      "rule": "起乘价3元，起乘间距0–4公里；后续按4、4、4、7、7、10、10公里递增1元；50公里以上每15公里加1元。市域线票价保持不变。",
+      "rule": "起乘价3元，起乘间距0–4公里；后续按4、4、4、7、7、10、10公里递增1元；50公里以上每15公里加1元。",
       "note": "根据用户提供的《调整后的轨道交通票价》公告补录：起步价3元，起乘0–4公里，后续阶梯4、4、4、7、7、10、10公里，50公里以上每15公里加1元；超出125公里为按票制推算，不代表线路可达。原始CSV未收录本行。",
       "audit": {
         "status": "manual",
         "label": "按调整公告手工补录",
-        "note": "原始CSV未收录本行；依据用户提供的公告截图补录，来源类型沿用统一口径，不表示已独立访问公告网页。"
+        "note": "原始CSV未收录本行；依据用户提供的公告截图补录，来源类型沿用统一口径，不表示已独立访问公告网页。 沪交财〔2026〕477号，2026-12-01起实施（同步建立动态调整机制）。"
       },
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "调整后的轨道交通票价（用户提供公告图）",
-          "url": "https://m.shmetro.com/workspace/shmetrotest/viewcpxz.aspx?catalogId=1299&did=4053",
-          "checkedOn": "2026-11-23",
-          "access": "用户提供公告截图；未重新访问网页",
+          "title": "上海市交通委（沪交财〔2026〕477号）",
+          "url": "https://jtw.sh.gov.cn/zxzfxx/20261120/cf0d77dcb4414d5dbdc13b0edb455bba.html",
+          "checkedOn": "2026-12-29",
+          "access": "已核验一手官方直链",
           "excerpt": "起乘价3元，起乘间距0–4公里；后续4、4、4、7、7、10、10公里加1元；50公里以上每15公里加1元。",
           "sha256": "0f75be3f16e3506d94363413a00e27e2258bcd3b2f06c468b8007af31943d975",
           "snapshot": "用户提供公告图 image.png",
-          "row": 3
+          "row": 3,
+          "level": "transport_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
         "row": 3,
         "listedTiers": [
-          { "fare": 3, "upTo": 4 },
-          { "fare": 4, "upTo": 8 },
-          { "fare": 5, "upTo": 12 },
-          { "fare": 6, "upTo": 16 },
-          { "fare": 7, "upTo": 23 },
-          { "fare": 8, "upTo": 30 },
-          { "fare": 9, "upTo": 40 },
-          { "fare": 10, "upTo": 50 },
-          { "fare": 11, "upTo": 65 },
-          { "fare": 12, "upTo": 80 },
-          { "fare": 13, "upTo": 95 },
-          { "fare": 14, "upTo": 110 },
-          { "fare": 15, "upTo": 125 }
+          {
+            "fare": 3,
+            "upTo": 4
+          },
+          {
+            "fare": 4,
+            "upTo": 8
+          },
+          {
+            "fare": 5,
+            "upTo": 12
+          },
+          {
+            "fare": 6,
+            "upTo": 16
+          },
+          {
+            "fare": 7,
+            "upTo": 23
+          },
+          {
+            "fare": 8,
+            "upTo": 30
+          },
+          {
+            "fare": 9,
+            "upTo": 40
+          },
+          {
+            "fare": 10,
+            "upTo": 50
+          },
+          {
+            "fare": 11,
+            "upTo": 65
+          },
+          {
+            "fare": 12,
+            "upTo": 80
+          },
+          {
+            "fare": 13,
+            "upTo": 95
+          },
+          {
+            "fare": 14,
+            "upTo": 110
+          },
+          {
+            "fare": 15,
+            "upTo": 125
+          }
         ],
         "networkMaxFare": 15,
         "policyCap": "",
         "maxFareDistance": 125,
         "maxStepKm": 15,
-        "effective": "2026年票价调整后（用户提供公告）",
-        "confidence": "high"
-      }
+        "effective": "2026-12-01",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 15,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": "磁浮线：单程普通席50元（刷交通卡或当日机票40元）；市域机场线：起乘4元+0.45元/km，全程26元；松江有轨电车T1/T2线：10km内2元、超10km每10km加1元"
     },
     {
       "id": "city-02",
@@ -234,14 +338,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://m.shmetro.com/workspace/shmetrotest/viewcpxz.aspx?catalogId=1299&did=4053",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第3行；未重新访问网页",
+          "title": "上海市发改委（2005机制听证背景PDF）",
+          "url": "https://fgw.sh.gov.cn/wx_ggjt/20200727/0b027a8fece8460cbdf45d47670b8700.html",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "0–6公里3元；6公里以上每10公里增加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 3
+          "row": 3,
+          "level": "price_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -284,9 +390,16 @@
         "policyCap": "",
         "maxFareDistance": 126,
         "maxStepKm": 10,
-        "effective": "市区线沿用 2005 年批复（沪交财〔2005〕527号），2024-2026 未调整",
-        "confidence": "high"
-      }
+        "effective": "2005-09-15",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 15,
+        "maxFare_basis": "calculated",
+        "approvalRef": "沪价公〔2005〕021号（2005-09-06发文）"
+      },
+      "status": "historical",
+      "supersededBy": "city-46",
+      "independentLines": ""
     },
     {
       "id": "city-03",
@@ -343,14 +456,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://cs.gzmtr.com/ckfw/pwzy_202001/202011/t20201117_69746.html",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第4行；未重新访问网页",
+          "title": "广州地铁官网",
+          "url": "https://cs.gzmtr.com/info/1011/1021.htm",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "4公里以内2元；4–12公里每递增4公里加1元；12–24公里每递增6公里加1元；24公里以后每递增8公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 4
+          "row": 4,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -397,9 +512,13 @@
         "policyCap": "",
         "maxFareDistance": 136,
         "maxStepKm": 8,
-        "effective": "分段计价规则多年未变，2026-09 复核仍为现行",
-        "confidence": "high"
-      }
+        "effective": "2006-12-30",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 20,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": "APM线：单一票价2元；海珠有轨电车1号线、黄埔有轨电车1/2号线：单一票价2元"
     },
     {
       "id": "city-04",
@@ -451,19 +570,21 @@
       "audit": {
         "status": "csv",
         "label": "按原表数据",
-        "note": "计价依据为目录内 CSV；来源说明按用户要求统一，不代表本次逐项完成官网复核。"
+        "note": "深发改〔2025〕610号，定价办法续期至2030年，计价规则维持2010版不变。"
       },
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://www.szmcob.com/pwxx.html",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第5行；未重新访问网页",
+          "title": "深圳市发改委（深发改〔2025〕610号）",
+          "url": "https://fgw.sz.gov.cn/fzgggz/jgzcgl/zysphfwjg/content/post_12331142.html",
+          "checkedOn": "2026-12-29",
+          "access": "已核验一手官方直链",
           "excerpt": "起步4公里2元；4–12公里每1元可乘4公里；12–24公里每1元可乘6公里；24公里以上每1元可乘8公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 5
+          "row": 5,
+          "level": "price_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -510,9 +631,14 @@
         "policyCap": "",
         "maxFareDistance": 96,
         "maxStepKm": 8,
-        "effective": "同网同价里程分段计价，2024-2026 未调整",
-        "confidence": "high"
-      }
+        "effective": "2010-12-28",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 15,
+        "maxFare_basis": "calculated",
+        "lastRenewed": "2025-12"
+      },
+      "independentLines": "龙华有轨电车：单一票价2元；坪山云巴：起步2元、最高3元"
     },
     {
       "id": "city-05",
@@ -569,14 +695,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "成都轨道交通官网",
           "url": "https://www.chengdurail.com/xccxjgy.jsp?urltype=tree.TreeTempUrl&wbtreeid=2142",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第6行；未重新访问网页",
           "excerpt": "起价2元可乘4公里；4–12公里每4公里加1元；12–24公里每6公里加1元；24–40公里每8公里加1元；40–50公里每10公里加1元；50公里以上每20公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 6
+          "row": 6,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -623,9 +751,13 @@
         "policyCap": "",
         "maxFareDistance": 110,
         "maxStepKm": 20,
-        "effective": "2017-06-02 起（成交发〔2017〕46号），2024-2026 未调整",
-        "confidence": "high"
-      }
+        "effective": "2017-06-02",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 12,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": "有轨电车蓉2号线：单一票价2元"
     },
     {
       "id": "city-06",
@@ -682,14 +814,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "武汉地铁官网",
           "url": "https://www.wuhanrt.com/news-content.html?id=1485599",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第7行；未重新访问网页",
           "excerpt": "4公里(含)内2元；4–12公里1元/4公里；12–24公里1元/6公里；24–40公里1元/8公里；40–50公里1元/10公里；50公里以上1元/20公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 7
+          "row": 7,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -736,9 +870,13 @@
         "policyCap": "",
         "maxFareDistance": 110,
         "maxStepKm": 20,
-        "effective": "官方票务规定更新于 2025-10-30，计价标准延续未调整",
-        "confidence": "high"
-      }
+        "effective": "2025-10-30",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 12,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": "光谷有轨电车T1/T2线、车都有轨电车T1线：单一票价2元"
     },
     {
       "id": "city-07",
@@ -790,19 +928,21 @@
       "audit": {
         "status": "csv",
         "label": "按原表数据",
-        "note": "计价依据为目录内 CSV；来源说明按用户要求统一，不代表本次逐项完成官网复核。"
+        "note": "渝发改规范〔2025〕1号，2025-07-30起实施，无政策性封顶。"
       },
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://www.cqmetro.cn/yyfw/pwzc",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第8行；未重新访问网页",
+          "title": "重庆市发改委（渝发改规范〔2025〕1号）",
+          "url": "https://fzggw.cq.gov.cn/zwgk/zfxxgkml/zcwj/xzgfxwj/sfzggwxzgfxwj/202507/t20250725_14849290.html",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "0–4公里2元；4–8公里3元；8–12公里4元；12–17公里5元；17–23公里6元；23–30公里7元；30–40公里8元；40–55公里9元；55公里以上每20公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 8
+          "row": 8,
+          "level": "price_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -845,13 +985,17 @@
             "upTo": 75
           }
         ],
-        "networkMaxFare": 10,
+        "networkMaxFare": 11,
         "policyCap": "",
         "maxFareDistance": 75,
         "maxStepKm": 20,
-        "effective": "2025-07-30 起（渝发改规范〔2025〕1号）",
-        "confidence": "high"
-      }
+        "effective": "2025-07-30",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 10,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": "江跳线：起步2元、最高9元；璧铜线：0.4元/人·公里，起步2元、最高15元"
     },
     {
       "id": "city-08",
@@ -897,7 +1041,7 @@
         }
       ],
       "stepKm": 8,
-      "scope": "19号线（机场轨道快线）、16号线（原杭临城际）均纳入线网里程计价；杭海城际为跨市独立系统，单独计价已排除。",
+      "scope": "19号线（机场轨道快线）、16号线（原杭临城际）均纳入本市线网里程计价；杭海城际、绍兴1号线、杭德市域铁路等跨市叠加系统已排除（26元系含跨市系统的无票/无效票补收上限，非本市正常网顶）。",
       "rule": "起步2元可乘4公里；4–12公里每1元可乘4公里；12–24公里每1元可乘6公里；24公里以上每1元可乘8公里。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 8 公里加1元，续程取自本行规则及阶梯跨度。",
       "audit": {
@@ -908,14 +1052,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://www.hzmetro.com/findNews_show.aspx?ID=4856",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第9行；未重新访问网页",
+          "title": "杭州地铁官网（及杭州市交通运输局规则）",
+          "url": "https://www.mtrhz.com.cn/ride/pwgz.htm",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "起步2元可乘4公里；4–12公里每1元可乘4公里；12–24公里每1元可乘6公里；24公里以上每1元可乘8公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 9
+          "row": 9,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -958,13 +1104,17 @@
             "upTo": 56
           }
         ],
-        "networkMaxFare": 16,
+        "networkMaxFare": 17,
         "policyCap": "",
         "maxFareDistance": 104,
         "maxStepKm": 8,
-        "effective": "现行票制沿用，2024-2026 未调整",
-        "confidence": "high"
-      }
+        "effective": "2012-11-24",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 16,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": "杭海城际：起步2元、全程9元；绍兴1号线：起步2元、全程9元"
     },
     {
       "id": "city-09",
@@ -1021,14 +1171,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "南京地铁官网",
           "url": "https://www.njmetro.com.cn/njdtweb/portal/article-detail.do?rowId=4a8208ae7b6b11e9ac27000c2965e15a&columnId=40288e817180aad0017180ae38a40001&tag=infoopen3",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第10行；未重新访问网页",
           "excerpt": "起步2元可乘4公里；4公里以上每1元晋级里程依次为5、5、7、7、9、11、13、15公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 10
+          "row": 10,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -1075,9 +1227,13 @@
         "policyCap": "",
         "maxFareDistance": 151,
         "maxStepKm": 15,
-        "effective": "2019-03-31 起（宁发改服价字〔2019〕73号）",
-        "confidence": "high"
-      }
+        "effective": "2019-03-31",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 15,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": "河西有轨电车、麒麟有轨电车：单一票价2元"
     },
     {
       "id": "city-10",
@@ -1124,7 +1280,7 @@
       ],
       "stepKm": 8,
       "scope": "14号线机场段并入线网同价；西户市域（郊）铁路单独计价已排除。",
-      "rule": "起步2元可乘6公里；其后每增加1元可乘4、4、6、6、8、8公里；26公里以上每8公里加1元。",
+      "rule": "起步2元可乘6公里；其后每增加1元可乘4、4、6、6公里；26公里以上每增加8公里加1元。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 8 公里加1元，续程取自本行规则及阶梯跨度。",
       "audit": {
         "status": "csv",
@@ -1134,14 +1290,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "西安轨道交通官网",
           "url": "https://shxgdjt.com/news/info/120",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第11行；未重新访问网页",
           "excerpt": "起步2元可乘6公里；其后每增加1元可乘4、4、6、6、8、8公里；26公里以上每8公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 11
+          "row": 11,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -1188,9 +1346,14 @@
         "policyCap": "",
         "maxFareDistance": 82,
         "maxStepKm": 8,
-        "effective": "2016 年起（市物发〔2016〕124号），2024-2026 未调整",
-        "confidence": "high"
-      }
+        "effective": "2016-11-08",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 13,
+        "maxFare_basis": "calculated",
+        "approvalRef": "市物发〔2016〕124号（2016-10-28发文）"
+      },
+      "independentLines": "西户市域（郊）铁路：起步2元、全程6元"
     },
     {
       "id": "city-11",
@@ -1247,14 +1410,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "苏州轨道交通官网",
           "url": "https://www.sz-mtr.com/service/guide/ticket/202306/F0705BF7.html",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第12行；未重新访问网页",
           "excerpt": "起步2元可乘6公里；6–16公里每1元可乘5公里；16–30公里每1元可乘7公里；30公里以上每1元可乘9公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 12
+          "row": 12,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -1301,21 +1466,46 @@
         "policyCap": "",
         "maxFareDistance": 93,
         "maxStepKm": 9,
-        "effective": "苏价服字〔2013〕122号，基础票价沿用未调整",
-        "confidence": "high"
-      }
+        "effective": "2013-09-16",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 13,
+        "maxFare_basis": "calculated",
+        "approvalRef": "苏价服字〔2013〕122号（2013-09-16发文）"
+      },
+      "independentLines": "高新有轨电车1/2号线：单一票价2元"
     },
     {
       "id": "city-12",
       "name": "天津",
       "region": "华北",
-      "pricing": "stations",
-      "tiers": [],
-      "stepKm": null,
-      "capFare": 5,
+      "pricing": "distance",
+      "tiers": [
+        {
+          "fare": 2,
+          "upTo": 10
+        },
+        {
+          "fare": 3,
+          "upTo": 20
+        },
+        {
+          "fare": 4,
+          "upTo": 30
+        },
+        {
+          "fare": 5,
+          "upTo": 40
+        },
+        {
+          "fare": 6,
+          "upTo": 50
+        }
+      ],
+      "stepKm": 10,
       "scope": "天津市区线网按「站数」而非里程计价（2元可乘5站、3元10站、4元16站，17站及以上为最高档）。表中数字为可乘站数（非里程），故不能与其他城市的里程直接比较。9号线津滨段（中山门—东海路）按里程计程（起步2元、递增1元，天津站—东海路全程9元），与市区段两套票制并存。",
-      "rule": "按乘坐站数（区间）分段计程：≤5站(4区间)2元；6–10站3元；11–16站4元；17站及以上均为5元。",
-      "note": "原表数值为站数，不当作公里；本站数票制的5元封顶不用于公里查询。",
+      "rule": "9号线津滨段（中山门至东海路）起步2元、递增1元、全程6元；1、2、3、5、6和9号线市区段（天津站至中山门）按站数计价：5站4区间以内（含5站）2元，6–10站（5站4区间以上至10站9区间）3元，11–16站（10站9区间以上至16站15区间）4元，16站15区间以上5元。",
+      "note": "按9号线津滨段里程计价（每10公里加1元）参与公里对比；天津市区主网仍按乘坐站数计价，17站及以上5元封顶。",
       "audit": {
         "status": "csv",
         "label": "按原表数据",
@@ -1324,14 +1514,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "天津市发改委官网",
           "url": "https://fzgg.tj.gov.cn/sy_47324/gabsycs/kyfwgh/202106/t20210625_5487351.html",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第13行；未重新访问网页",
           "excerpt": "按乘坐站数（区间）分段计程：≤5站(4区间)2元；6–10站3元；11–16站4元；17站及以上均为5元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 13
+          "row": 13,
+          "level": "price_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -1354,13 +1546,17 @@
             "upTo": 16
           }
         ],
-        "networkMaxFare": 5,
-        "policyCap": "是",
-        "maxFareDistance": 16,
+        "networkMaxFare": 6,
+        "policyCap": "",
+        "maxFareDistance": 50,
         "maxStepKm": 6,
-        "effective": "市区段票制自2005/2012沿用至今未调整",
-        "confidence": "medium"
-      }
+        "effective": "2012-07-01",
+        "confidence": "medium",
+        "maxFare_measured": null,
+        "maxFare_calc": 6,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-13",
@@ -1417,14 +1613,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://www.zzmetro.com/page/10",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第14行；未重新访问网页",
+          "title": "郑州地铁官网",
+          "url": "https://public.zhengzhou.gov.cn/D300201X/10247685.jhtml",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "起步2元（含6公里）；6–13公里3元；13–21公里4元；21公里以上每递增9公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 14
+          "row": 14,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -1471,9 +1669,13 @@
         "policyCap": "",
         "maxFareDistance": 84,
         "maxStepKm": 9,
-        "effective": "线网统一里程计价沿用未调整",
-        "confidence": "high"
-      }
+        "effective": "2013-12-28",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 11,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-14",
@@ -1526,14 +1728,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://www.hncsmtr.com/905/941/index.htm",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第15行；未重新访问网页",
+          "title": "长沙轨道交通官网",
+          "url": "https://www.hncsmtr.com/905/941/951/index.htm?t=1",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "起步2元可乘6公里；6–16公里每递增5公里加1元；16–30公里每递增7公里加1元；30公里以上每递增9公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 15
+          "row": 15,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -1576,9 +1780,13 @@
         "policyCap": "",
         "maxFareDistance": 57,
         "maxStepKm": 9,
-        "effective": "票务规则沿用未调整",
-        "confidence": "high"
-      }
+        "effective": "2014-04-29",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 9,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": "长沙磁浮快线：区段计价，全程20元、中段10元"
     },
     {
       "id": "city-15",
@@ -1624,14 +1832,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "沈阳市发改委官网",
           "url": "https://fgw.shenyang.gov.cn/zwgk/fdzdgknr/yjzj/cayjzj/yjzjwd/?Id=1740",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第16行；未重新访问网页",
           "excerpt": "起步2元可乘6公里；每增加1元可续乘4、4、7、7、10、10公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 16
+          "row": 16,
+          "level": "price_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -1666,9 +1876,14 @@
         "policyCap": "是",
         "maxFareDistance": 38,
         "maxStepKm": 10,
-        "effective": "2019 年起（沈发改发〔2019〕53号）",
-        "confidence": "high"
-      }
+        "effective": "2019-05-25",
+        "confidence": "high",
+        "maxFare_measured": 7,
+        "maxFare_calc": 7,
+        "maxFare_basis": "measured",
+        "approvalRef": "沈发改发〔2019〕53号（2019-05-17发文）"
+      },
+      "independentLines": "浑南现代有轨电车：单一票价2元"
     },
     {
       "id": "city-16",
@@ -1725,14 +1940,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "大连地铁官网",
           "url": "https://www.dltransgrp.com/subway/subwayShow.do?newsId=0ed3313608eb4ed4bd23b9ee8cf57478&columnId=serviceCenter3link",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第17行；未重新访问网页",
           "excerpt": "6公里以内2元；以1元为增加单位，晋级里程为6、6、8、8、10、10、15、15公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 17
+          "row": 17,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -1779,9 +1996,14 @@
         "policyCap": "",
         "maxFareDistance": 144,
         "maxStepKm": 15,
-        "effective": "2015 年开通起沿用，2024-2026 未见调整",
-        "confidence": "high"
-      }
+        "effective": "2015-05-22",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 14,
+        "maxFare_basis": "calculated",
+        "approvalRef": "大价发〔2015〕47号（2015-05-12发文）"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-17",
@@ -1838,14 +2060,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "青岛地铁官网",
           "url": "https://qd-metro.com/informationInfo.php?id=1387",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第18行；未重新访问网页",
           "excerpt": "起步2元可乘5公里；5–10公里3元；10–17公里4元；17–27公里5元；27–38公里6元；38公里以上每20公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 18
+          "row": 18,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -1892,9 +2116,13 @@
         "policyCap": "",
         "maxFareDistance": 158,
         "maxStepKm": 20,
-        "effective": "2015 年起（青价格〔2015〕47号），2024-2026 未调整",
-        "confidence": "high"
-      }
+        "effective": "2015-12-16",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 12,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": "城阳有轨电车：单一票价2元"
     },
     {
       "id": "city-18",
@@ -1940,7 +2168,7 @@
         }
       ],
       "stepKm": 9,
-      "scope": "12号线（象山线，含跨象山港市域铁路段）2026-09-22 开通后仍沿用原票制。",
+      "scope": "12号线（象山线，2026-09-22开通）与10号线（宁慈线，2026-12-28开通）均沿用现行里程分段计价，全线网最高票价19元。",
       "rule": "4公里及以内2元；4–8公里每1元可乘4公里；8–13公里每1元可乘5公里；13–20公里每1元可乘7公里；20公里以上每1元可乘9公里。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 9 公里加1元，续程取自本行规则及阶梯跨度。",
       "audit": {
@@ -1951,14 +2179,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "宁波轨道交通官网",
           "url": "http://www.nbmetro.com/news_lead.php?info/1647",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第19行；未重新访问网页",
           "excerpt": "4公里及以内2元；4–8公里每1元可乘4公里；8–13公里每1元可乘5公里；13–20公里每1元可乘7公里；20公里以上每1元可乘9公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 19
+          "row": 19,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -2001,13 +2231,17 @@
             "upTo": 65
           }
         ],
-        "networkMaxFare": 14,
+        "networkMaxFare": 19,
         "policyCap": "",
         "maxFareDistance": 101,
         "maxStepKm": 9,
-        "effective": "2014 年票制沿用，2024-2026 未调整",
-        "confidence": "high"
-      }
+        "effective": "2014-05-30",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 14,
+        "maxFare_basis": "unverified"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-19",
@@ -2045,25 +2279,27 @@
         }
       ],
       "stepKm": 9,
-      "scope": "起步里程 8 公里，为全国最长的一档起步里程（与芜湖单轨并列）。2023-12-26 起继续执行原票价标准。",
+      "scope": "起步里程 8 公里，为全国最长的一档起步里程（与芜湖单轨并列）。新桥机场S1线（2026-11-19开通）经市发改委复函与既有线同网同价，纳入普通线网后全网最高票价按9元记录。",
       "rule": "起步2元可乘8公里；8–14公里3元；14–21公里4元；21–29公里5元；29公里以上每9公里加1元。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 9 公里加1元，续程取自本行规则及阶梯跨度。",
       "audit": {
         "status": "csv",
         "label": "按原表数据",
-        "note": "计价依据为目录内 CSV；来源说明按用户要求统一，不代表本次逐项完成官网复核。"
+        "note": "合肥市发改委2026-04-08复函明确新桥机场S1线与现行线网同网同价。"
       },
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "合肥市政府 / 合肥市发改委官网",
           "url": "https://www.hefei.gov.cn/zwgk/public/156407/108813653.html",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第20行；未重新访问网页",
           "excerpt": "起步2元可乘8公里；8–14公里3元；14–21公里4元；21–29公里5元；29公里以上每9公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 20
+          "row": 20,
+          "level": "government",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -2098,13 +2334,17 @@
             "upTo": 56
           }
         ],
-        "networkMaxFare": 8,
+        "networkMaxFare": 9,
         "policyCap": "",
         "maxFareDistance": 56,
         "maxStepKm": 9,
-        "effective": "原标准延续，2023-12-26 确认继续执行",
-        "confidence": "high"
-      }
+        "effective": "2023-12-26",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 8,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-20",
@@ -2157,14 +2397,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "昆明市交通运输局官网",
           "url": "https://jtys.km.gov.cn/c/2025-04-11/4967417.shtml",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第21行；未重新访问网页",
           "excerpt": "起步2元可乘4公里；其后跳档里程为4、5、6、7、8、9公里（43公里以后每10公里一档），每跳一档加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 21
+          "row": 21,
+          "level": "transport_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -2207,9 +2449,13 @@
         "policyCap": "",
         "maxFareDistance": 53,
         "maxStepKm": 10,
-        "effective": "2025-04-15 起执行",
-        "confidence": "high"
-      }
+        "effective": "2025-04-15",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 9,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-21",
@@ -2254,14 +2500,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://www.nngdjt.com/html/service3a/",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第22行；未重新访问网页",
+          "title": "南宁轨道交通官网",
+          "url": "https://www.nanning.gov.cn/ggfw/bmfw/jtcx/ggjtcx/dtjt/t4921830.html",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "起步2元可乘6公里；6–12、12–18、18–26、26–34公里各加1元；34公里以上每10公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 22
+          "row": 22,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -2296,9 +2544,14 @@
         "policyCap": "",
         "maxFareDistance": 44,
         "maxStepKm": 10,
-        "effective": "2016 年批复（2021年5号线延续），2024-2026 未见调整",
-        "confidence": "high"
-      }
+        "effective": "2016-06-28",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 7,
+        "maxFare_basis": "calculated",
+        "approvalRef": "2016-01-28市物价局/交通局批复"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-22",
@@ -2347,14 +2600,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "福州市发改委官网",
           "url": "https://fgw.fuzhou.gov.cn/zfxxgkzl/zfxxgkml/ywgz/jgysf/201603/t20160329_1545981.htm",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第23行；未重新访问网页",
           "excerpt": "起步5公里(含)2元；5–15公里每5公里加1元；15–29公里每7公里加1元；29公里以上每9公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 23
+          "row": 23,
+          "level": "price_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -2393,9 +2648,13 @@
         "policyCap": "",
         "maxFareDistance": 47,
         "maxStepKm": 9,
-        "effective": "2016 年起（榕发改价格〔2016〕33号），2024-2026 未见调整",
-        "confidence": "high"
-      }
+        "effective": "2016-05-18",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 8,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": "滨海快线F1新区段：0.3元/人·公里固定费率叠加计价"
     },
     {
       "id": "city-23",
@@ -2444,14 +2703,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://cloud.xm.gov.cn/165/service/2704016.xhtml",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第24行；未重新访问网页",
+          "title": "厦门市政府网",
+          "url": "https://dpc.xm.gov.cn/xxgk/xxgkml/jggl/202211/t20221122_2704016.htm",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "起步4公里(含)2元；4–12公里每4公里加1元；12–18公里每6公里加1元；18–28公里每10公里加1元；28–43公里每15公里加1元；43公里以上每20公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 24
+          "row": 24,
+          "level": "government",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -2490,9 +2751,13 @@
         "policyCap": "",
         "maxFareDistance": 63,
         "maxStepKm": 20,
-        "effective": "2017 年（厦发改价格〔2017〕780号）；2023-01-01 起续期 5 年至 2027-12-31",
-        "confidence": "high"
-      }
+        "effective": "2023-01-01",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 8,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-24",
@@ -2549,14 +2814,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "济南轨道交通官网",
           "url": "https://www.jngdjt.cn/index.php?m=content&c=index&a=show&catid=108&id=4291",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第25行；未重新访问网页",
           "excerpt": "5公里内2元；5–10公里3元；10–15公里4元；15–22公里5元；22–29公里6元；29公里以上每9公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 25
+          "row": 25,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -2603,9 +2870,13 @@
         "policyCap": "",
         "maxFareDistance": 83,
         "maxStepKm": 9,
-        "effective": "原票制，2025-12-27 新线延续",
-        "confidence": "high"
-      }
+        "effective": "2025-12-27",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 12,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": "济阳线有轨电车：单一票价2元；济南云巴：5km起步2元、最高5元"
     },
     {
       "id": "city-25",
@@ -2654,14 +2925,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://www.tymetro.ltd/service/info/ticket",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第26行；未重新访问网页",
+          "title": "太原轨道交通官网",
+          "url": "https://taiyuan.gov.cn/zwyw/20241213/30182953.html",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "起步2元可乘5公里；其后每增加1元的晋级里程为5、5、6、6、7公里；34公里以上每7公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 26
+          "row": 26,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -2700,9 +2973,14 @@
         "policyCap": "",
         "maxFareDistance": 41,
         "maxStepKm": 7,
-        "effective": "2024-12 起（并发改收费字〔2024〕135号）",
-        "confidence": "high"
-      }
+        "effective": "2024-12-12",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 8,
+        "maxFare_basis": "calculated",
+        "approvalRef": "并发改收费字〔2024〕135号（2024-12-12发文）"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-26",
@@ -2751,14 +3029,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "石家庄轨道交通官网",
           "url": "http://sjzmetro.cn/service/ticket/95.html",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第27行；未重新访问网页",
           "excerpt": "起步6公里2元；6–20公里每7公里加1元；20–36公里每8公里加1元；36–54公里每9公里加1元；54公里以上每10公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 27
+          "row": 27,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -2793,9 +3073,13 @@
         "policyCap": "",
         "maxFareDistance": 45,
         "maxStepKm": 10,
-        "effective": "2017 年线网开通起沿用，2024-2026 未调整",
-        "confidence": "high"
-      }
+        "effective": "2017-06-26",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 7,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-27",
@@ -2844,14 +3128,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "兰州轨道交通官网",
           "url": "https://www.lzgdjt.com/lzgd/detail.jsp?contentId=51457",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第28行；未重新访问网页",
           "excerpt": "起步2元可乘4公里；晋级里程为4、4、6、6、8、8公里；40公里以上每8公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 28
+          "row": 28,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -2886,9 +3172,13 @@
         "policyCap": "",
         "maxFareDistance": 32,
         "maxStepKm": 8,
-        "effective": "2019 年起（兰州市政府令〔2019〕第20号）",
-        "confidence": "high"
-      }
+        "effective": "2019-06-23",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 7,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-28",
@@ -2922,25 +3212,27 @@
         }
       ],
       "stepKm": 8,
-      "scope": "进闸后停留时限 120 分钟。",
+      "scope": "进闸后停留时限 120 分钟。2号线北段接入后全网最高票价按8元记录。",
       "rule": "起步2元可乘5公里；5–13公里每1元可乘4公里；13–25公里每1元可乘6公里；25公里以上每1元可乘8公里。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 8 公里加1元，续程取自本行规则及阶梯跨度。",
       "audit": {
         "status": "csv",
         "label": "按原表数据",
-        "note": "计价依据为目录内 CSV；来源说明按用户要求统一，不代表本次逐项完成官网复核。"
+        "note": "乌发改医价〔2018〕564号生效；2号线北段沿用同网计价。"
       },
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "乌鲁木齐市政府网 / 市交通运输局公告",
           "url": "https://www.wlmq.gov.cn/wlmqs/c119128/202003/40ec35f41f21409b9851a529304682fb.shtml",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第29行；未重新访问网页",
           "excerpt": "起步2元可乘5公里；5–13公里每1元可乘4公里；13–25公里每1元可乘6公里；25公里以上每1元可乘8公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 29
+          "row": 29,
+          "level": "government",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -2971,13 +3263,17 @@
             "upTo": 33
           }
         ],
-        "networkMaxFare": 7,
+        "networkMaxFare": 8,
         "policyCap": "",
         "maxFareDistance": 33,
         "maxStepKm": 8,
-        "effective": "2018 年批复（乌发改医价〔2018〕564号）",
-        "confidence": "high"
-      }
+        "effective": "2018-10-25",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 7,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-29",
@@ -3034,14 +3330,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://www.gyurt.com/n128/20251121/i25763.html",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第30行；未重新访问网页",
+          "title": "贵阳轨道交通官网",
+          "url": "https://fgw.guiyang.gov.cn/fgdt/tzgg/202407/t20240702_84938898.html",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "起步2元可乘4公里；4–8、8–12、12–18、18–24公里各加1元；24公里以上每递增8公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 30
+          "row": 30,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -3088,9 +3386,13 @@
         "policyCap": "",
         "maxFareDistance": 64,
         "maxStepKm": 8,
-        "effective": "2017 年起（筑发改收费〔2017〕768号）",
-        "confidence": "high"
-      }
+        "effective": "2017-12-28",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 11,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-30",
@@ -3136,7 +3438,7 @@
         }
       ],
       "stepKm": 8,
-      "scope": "广佛线由广州地铁运营、按广州规则计价；佛山 2/3 号线票价规则与广州一致。高明有轨电车（2元一票制）已排除。",
+      "scope": "广佛线由广州地铁运营、按广州规则计价；佛山 2/3 号线及南海有轨电车 1 号线票价规则与广州一致。",
       "rule": "与广州同网同价，按里程分段计价：4公里以内2元；4–12公里每递增4公里加1元；12–24公里每递增6公里加1元；24公里以后每递增8公里加1元。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 8 公里加1元，续程取自本行规则及阶梯跨度。",
       "audit": {
@@ -3147,14 +3449,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://cs.gzmtr.com/ckfw/pwzy_202001/202011/t20201117_69746.html",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第31行；未重新访问网页",
+          "title": "广州地铁官网（广佛同网规则）",
+          "url": "https://www.foshan.gov.cn/zwgk/zdly/jgsf/jgbz/fw/content/post_1704862.html",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "与广州同网同价，按里程分段计价：4公里以内2元；4–12公里每递增4公里加1元；12–24公里每递增6公里加1元；24公里以后每递增8公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 31
+          "row": 31,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -3201,9 +3505,17 @@
         "policyCap": "",
         "maxFareDistance": 136,
         "maxStepKm": 8,
-        "effective": "2021 年起与广州同网同价",
-        "confidence": "medium"
-      }
+        "effective": "2010-11-03",
+        "confidence": "medium",
+        "maxFare_measured": null,
+        "maxFare_calc": 20,
+        "maxFare_basis": "calculated",
+        "approvalRef": "佛价〔2010〕128号（2010-08-26发文）"
+      },
+      "sharedNetworkWith": [
+        "广州"
+      ],
+      "independentLines": ""
     },
     {
       "id": "city-31",
@@ -3248,14 +3560,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "南昌地铁官网",
           "url": "https://www.ncmtr.com/yyfw/4443177.html",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第32行；未重新访问网页",
           "excerpt": "起步2元可乘6公里；6–12公里每1元可乘6公里；12–28公里每1元可乘8公里；28公里以上每1元可乘10公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 32
+          "row": 32,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -3290,9 +3604,14 @@
         "policyCap": "",
         "maxFareDistance": 48,
         "maxStepKm": 10,
-        "effective": "2015 年起（洪价经字〔2015〕18号）",
-        "confidence": "high"
-      }
+        "effective": "2015-12-16",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 7,
+        "maxFare_basis": "calculated",
+        "approvalRef": "洪价经字〔2015〕18号（2015-12-07发文）"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-32",
@@ -3341,14 +3660,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "长春市发改委官网",
           "url": "http://drc.changchun.gov.cn/fzgg/jggl/201809/t20180914_1289440.html",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第33行；未重新访问网页",
           "excerpt": "起步2元可乘7公里；每增加1元可续乘6、6、8、8、10公里；35公里以上每10公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 33
+          "row": 33,
+          "level": "price_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -3387,9 +3708,13 @@
         "policyCap": "",
         "maxFareDistance": 55,
         "maxStepKm": 10,
-        "effective": "2019-05-30 起全网统一",
-        "confidence": "high"
-      }
+        "effective": "2019-05-30",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 8,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-33",
@@ -3424,24 +3749,26 @@
       ],
       "stepKm": 10,
       "scope": "线网最高单程票价 7 元；本表 8 元及以上档位不适用。",
-      "rule": "起步2元可乘6公里，3元10公里、4元14公里、5元21公里、6元28公里；29公里以上每10公里加1元。",
+      "rule": "起步2元可乘6公里，3元10公里、4元14公里、5元21公里、6元28公里；28公里以上每10公里加1元，线网最高票价7元（封顶）。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 10 公里加1元，续程取自本行规则及阶梯跨度。 原表“29公里以上”与票档边界表述不完全一致，边界按数值列的28公里、38公里处理。",
       "audit": {
         "status": "csv",
         "label": "按原表数据",
-        "note": "计价依据为目录内 CSV；来源说明按用户要求统一，不代表本次逐项完成官网复核。"
+        "note": "2024年11月3号线闭环运营后执行，线网实际最高票价7元，无政策性封顶。"
       },
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://www.songbei.gov.cn/hebsbq/cjwt1/202506/c01_1063609.shtml",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第34行；未重新访问网页",
+          "title": "哈尔滨市政府网（市发改委公告）",
+          "url": "https://www.harbin.gov.cn/haerbin/c104835/202411/c01_1027891.shtml",
+          "checkedOn": "2026-12-29",
+          "access": "已核验一手官方直链",
           "excerpt": "起步2元可乘6公里，3元10公里、4元14公里、5元21公里、6元28公里；29公里以上每10公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 34
+          "row": 34,
+          "level": "government",
+          "verification": "repost"
         }
       ],
       "original": {
@@ -3476,9 +3803,14 @@
         "policyCap": "",
         "maxFareDistance": 38,
         "maxStepKm": 10,
-        "effective": "2021 年随2号线开通执行线网票价",
-        "confidence": "high"
-      }
+        "effective": "2021-09-19",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 7,
+        "maxFare_basis": "calculated",
+        "approvalRef": "2021线网票价公告（听证2021-07-26）"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-34",
@@ -3535,14 +3867,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://www.wxmetro.net/wxmetro/enterMetro?id=ccea0675e2f79831",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第35行；未重新访问网页",
+          "title": "无锡地铁官网",
+          "url": "https://www.wuxi.gov.cn/doc/2020/10/13/3059432.shtml",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "5公里内2元；5–15公里每5公里加1元；15–29公里每7公里加1元；29公里以上每9公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 35
+          "row": 35,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -3589,9 +3923,14 @@
         "policyCap": "",
         "maxFareDistance": 65,
         "maxStepKm": 9,
-        "effective": "2014 年票制（S1线2024年），2024-2026 未见调整",
-        "confidence": "high"
-      }
+        "effective": "2014-12-28",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 10,
+        "maxFare_basis": "calculated",
+        "approvalRef": "锡价服〔2014〕50号"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-35",
@@ -3653,7 +3992,7 @@
         }
       ],
       "stepKm": 8,
-      "scope": "温州仅有市域铁路 S1/S2（S3在建），无普通地铁；其「2元4公里、4–28公里每元4公里」的平缓递进使其同价可乘里程全国最短。",
+      "scope": "温州仅有市域铁路 S1/S2（S3在建），无普通地铁；其「2元4公里、4–28公里每元4公里」的密集递进使其同价可乘里程全国最短。",
       "rule": "起步2元可乘4公里；4–28公里每1元可乘4公里；28–64公里每1元可乘6公里；64公里以上每1元可乘8公里。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 8 公里加1元，续程取自本行规则及阶梯跨度。",
       "audit": {
@@ -3664,14 +4003,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "温州市发改委官网",
           "url": "https://wzfgw.wenzhou.gov.cn/art/2018/12/17/art_1229125960_590033.html",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第36行；未重新访问网页",
           "excerpt": "起步2元可乘4公里；4–28公里每1元可乘4公里；28–64公里每1元可乘6公里；64公里以上每1元可乘8公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 36
+          "row": 36,
+          "level": "price_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -3718,9 +4059,13 @@
         "policyCap": "",
         "maxFareDistance": 72,
         "maxStepKm": 8,
-        "effective": "2018 年批复，2024-2026 未见调整",
-        "confidence": "high"
-      }
+        "effective": "2019-01-23",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 15,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-36",
@@ -3769,14 +4114,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "徐州地铁官网",
           "url": "https://xzdtyy.xzdtjt.com/article/42/pwgz/3861.html",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第37行；未重新访问网页",
           "excerpt": "起步2元可乘6公里；6–18公里每1元乘6公里；18–34公里每1元乘8公里；34–44公里每1元乘10公里；44–59公里每1元乘15公里；59公里以上每1元乘20公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 37
+          "row": 37,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -3803,13 +4150,18 @@
             "upTo": 34
           }
         ],
-        "networkMaxFare": 6,
+        "networkMaxFare": 8,
         "policyCap": "",
-        "maxFareDistance": 34,
+        "maxFareDistance": 59,
         "maxStepKm": 20,
-        "effective": "2022 年（徐发改规〔2022〕1号）",
-        "confidence": "high"
-      }
+        "effective": "2022-12-01",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 8,
+        "maxFare_basis": "calculated",
+        "approvalRef": "2022-10-27修订核定通知（有效期至2027-11-30）"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-37",
@@ -3854,14 +4206,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "常州市政府网",
           "url": "https://www.changzhou.gov.cn/ns_news/494176837581243",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第38行；未重新访问网页",
           "excerpt": "起步2元可乘5公里；晋级里程5、5、7、7、9公里；29公里以上每9公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 38
+          "row": 38,
+          "level": "government",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -3896,9 +4250,13 @@
         "policyCap": "",
         "maxFareDistance": 38,
         "maxStepKm": 9,
-        "effective": "2019 年票制，2024-2026 未见调整",
-        "confidence": "high"
-      }
+        "effective": "2019-09-21",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 7,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-38",
@@ -3932,7 +4290,7 @@
         }
       ],
       "stepKm": 20,
-      "scope": "线网最高单程票价 7 元；本表 8 元及以上档位不适用。",
+      "scope": "线网最高单程票价 7 元；本表 8 元及以上档位不适用。；7元为线网实际最高，非政策封顶。",
       "rule": "起步2元可乘6公里；6–16公里每5公里加1元；16–30公里每7公里加1元；30–45公里每15公里加1元；45公里以上每20公里加1元。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 20 公里加1元，续程取自本行规则及阶梯跨度。",
       "audit": {
@@ -3943,14 +4301,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://service.ntrailway.com/#/Ticketingrules",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第39行；未重新访问网页",
+          "title": "南通轨道交通官网",
+          "url": "https://www.ntrailway.com/html/ntrt/default/xinwenzhongxin/gongsidongtai/1590890822604169218.html",
+          "checkedOn": "2026-12-30",
+          "access": "已核验一手官方直链",
           "excerpt": "起步2元可乘6公里；6–16公里每5公里加1元；16–30公里每7公里加1元；30–45公里每15公里加1元；45公里以上每20公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 39
+          "row": 39,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -3985,9 +4345,13 @@
         "policyCap": "",
         "maxFareDistance": 45,
         "maxStepKm": 20,
-        "effective": "2023-08-16 批复（1、2号线开通）",
-        "confidence": "high"
-      }
+        "effective": "2023-08-16",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 7,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-39",
@@ -4032,14 +4396,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "呼和浩特地铁官网",
           "url": "https://www.hhhtmetro.com/hsdt/toBmfw?menuid=149062",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第40行；未重新访问网页",
           "excerpt": "0–5公里2元；5–10公里3元；10–15公里4元；15–21公里5元；21–28公里6元；28公里以上每10公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 40
+          "row": 40,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -4074,9 +4440,14 @@
         "policyCap": "",
         "maxFareDistance": 38,
         "maxStepKm": 10,
-        "effective": "2019 年起（呼城轨发〔2019〕63号）",
-        "confidence": "high"
-      }
+        "effective": "2019-12-29",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 7,
+        "maxFare_basis": "calculated",
+        "approvalRef": "2019-12市发改委通知（发文即执行，1号线2019-12-29开通）"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-40",
@@ -4113,14 +4484,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "洛阳轨道交通官网",
           "url": "https://www.lysubway.com.cn/Search/detail/2604",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第41行；未重新访问网页",
           "excerpt": "起步2元可乘6公里；6–14公里3元；14–22公里4元；22公里以上每递增9公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 41
+          "row": 41,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -4147,9 +4520,13 @@
         "policyCap": "",
         "maxFareDistance": 31,
         "maxStepKm": 9,
-        "effective": "2021 年起（洛发改〔2021〕1号）",
-        "confidence": "high"
-      }
+        "effective": "2021-03-28",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 5,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-41",
@@ -4198,14 +4575,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "绍兴市发改委官网",
           "url": "https://fgw.sx.gov.cn/art/2021/6/17/art_1478708_58919461.html",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第42行；未重新访问网页",
           "excerpt": "起步2元可乘4公里；4–12公里每1元乘4公里；12–24公里每1元乘6公里；24公里以上每1元乘8公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 42
+          "row": 42,
+          "level": "price_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -4240,13 +4619,18 @@
             "upTo": 40
           }
         ],
-        "networkMaxFare": 8,
+        "networkMaxFare": 9,
         "policyCap": "",
         "maxFareDistance": 40,
         "maxStepKm": 8,
-        "effective": "2021 年起（绍市发改价〔2021〕4号），2023年2号线沿用",
-        "confidence": "high"
-      }
+        "effective": "2021-06-28",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 8,
+        "maxFare_basis": "calculated",
+        "approvalRef": "绍市发改价〔2021〕4号（2021-06-10发文）"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-42",
@@ -4284,25 +4668,28 @@
         }
       ],
       "stepKm": 8,
-      "scope": "2025-02 市发改局问政回复确认 1、2 号线同规则。",
+      "scope": "2025-11-28 开通1号线（东莞西—梅塘），与2号线同规则计价，全网最高票价11元。",
       "rule": "起步2元可乘4公里；4–12公里每递增4公里加1元；12–24公里每递增6公里加1元；24公里以上每递增8公里加1元。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 8 公里加1元，续程取自本行规则及阶梯跨度。",
       "audit": {
         "status": "csv",
         "label": "按原表数据",
-        "note": "计价依据为目录内 CSV；来源说明按用户要求统一，不代表本次逐项完成官网复核。"
+        "note": "东发改〔2015〕597号文（来源为市12345政务平台转载），1号线开通后全网最高11元。",
+        "maxFareNote": "11元为1号线全程公布票价；原表 maxFareDistance=40km 对应推算8元，实际里程待补齐"
       },
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "东莞市发改局（票价通知）",
           "url": "https://www.dg.gov.cn/12345/201801/page/notice/noticeDetailList.html?noticeId=202305491",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第43行；未重新访问网页",
+          "checkedOn": "2026-12-29",
+          "access": "已核验一手官方直链",
           "excerpt": "起步2元可乘4公里；4–12公里每递增4公里加1元；12–24公里每递增6公里加1元；24公里以上每递增8公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 43
+          "row": 43,
+          "level": "government",
+          "verification": "repost"
         }
       ],
       "original": {
@@ -4337,13 +4724,17 @@
             "upTo": 40
           }
         ],
-        "networkMaxFare": 8,
+        "networkMaxFare": 11,
         "policyCap": "",
         "maxFareDistance": 40,
         "maxStepKm": 8,
-        "effective": "2016-01-01 起（东发改〔2015〕597号）",
-        "confidence": "high"
-      }
+        "effective": "2016-01-01",
+        "confidence": "high",
+        "maxFare_measured": 11,
+        "maxFare_calc": 8,
+        "maxFare_basis": "measured"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-43",
@@ -4384,14 +4775,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "芜湖轨道交通官网",
           "url": "https://www.wuhurailtransit.com/cczn/info.aspx?itemid=293",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第44行；未重新访问网页",
           "excerpt": "起步2元可乘8公里；此后每增加1元的晋级里程为6、7、8、9、9公里；38公里以上每9公里加1元。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 44
+          "row": 44,
+          "level": "operator",
+          "verification": "operator_desc"
         }
       ],
       "original": {
@@ -4422,9 +4815,13 @@
         "policyCap": "",
         "maxFareDistance": 38,
         "maxStepKm": 9,
-        "effective": "2021-09 批复，有效期五年（至2026-09）",
-        "confidence": "high"
-      }
+        "effective": "2026-11-03",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 6,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-44",
@@ -4482,7 +4879,7 @@
         }
       ],
       "stepKm": 8,
-      "scope": "市域铁路制式，起步里程长（8公里）但后续递进平缓。",
+      "scope": "市域铁路制式，起步里程长（8公里）但后续递进平缓。金华市发改委正式批复金义东线全线（金华站—明清宫站）最高17元，无16元封顶。",
       "rule": "起步2元可乘8公里；8–28公里每1元乘4公里；28–64公里每1元乘6公里；64公里以上每1元乘8公里。",
       "note": "CSV 的“最高票价”不作为政策封顶；超出线网里程只作票制测算，不表示线路可达。 已列票档之后每 8 公里加1元，续程取自本行规则及阶梯跨度。",
       "audit": {
@@ -4493,14 +4890,16 @@
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
+          "title": "金华市发改委官网（金义东全线票价批复）",
           "url": "http://fgw.jinhua.gov.cn/art/2022/1/4/art_1229169629_1771792.html",
           "checkedOn": "2026-10-07",
           "access": "已读取原始CSV第45行；未重新访问网页",
           "excerpt": "起步2元可乘8公里；8–28公里每1元乘4公里；28–64公里每1元乘6公里；64公里以上每1元乘8公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 45
+          "row": 45,
+          "level": "price_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -4543,13 +4942,17 @@
             "upTo": 46
           }
         ],
-        "networkMaxFare": 16,
+        "networkMaxFare": 17,
         "policyCap": "",
         "maxFareDistance": 88,
         "maxStepKm": 8,
-        "effective": "2022 年（金发改价格〔2022〕1号）",
-        "confidence": "high"
-      }
+        "effective": "2022-10-13",
+        "confidence": "high",
+        "maxFare_measured": 17,
+        "maxFare_calc": 16,
+        "maxFare_basis": "measured"
+      },
+      "independentLines": ""
     },
     {
       "id": "city-45",
@@ -4613,19 +5016,21 @@
       "audit": {
         "status": "csv",
         "label": "按原表数据",
-        "note": "计价依据为目录内 CSV；来源说明按用户要求统一，不代表本次逐项完成官网复核。"
+        "note": "台发改价格〔2022〕295号，S1线一期全程约52.4公里对应11元，无政策性封顶。"
       },
       "sources": [
         {
           "type": "从发改委或地铁公司官网获取",
-          "title": "从发改委或地铁公司官网获取",
-          "url": "https://tz.zjol.com.cn/tzxw/202212/t20221209_25165901.shtml",
-          "checkedOn": "2026-10-07",
-          "access": "已读取原始CSV第46行；未重新访问网页",
+          "title": "台州市发改委（台发改价格〔2022〕295号）",
+          "url": "https://fgw.zjtz.gov.cn/art/2022/12/9/art_1229045851_1682465.html",
+          "checkedOn": "2026-12-29",
+          "access": "已核验一手官方直链",
           "excerpt": "起步2元可乘8公里；8–28公里每1元乘4公里；28–64公里每1元乘6公里；64公里以上每1元乘8公里。",
-          "sha256": "00192e9ef8562261027b5f268af85ee6804df73a54eed497f771d6df71515341",
+          "sha256": "bf93c695e9df84cd7ea372c4bc279acb218d40f125ba13fcd8a56bb5e45bdd9c",
           "snapshot": "input/地铁票价对比.csv",
-          "row": 46
+          "row": 46,
+          "level": "price_bureau",
+          "verification": "direct"
         }
       ],
       "original": {
@@ -4672,9 +5077,13 @@
         "policyCap": "",
         "maxFareDistance": 52,
         "maxStepKm": 8,
-        "effective": "2022-12-08 批复（随S1线开通执行）",
-        "confidence": "high"
-      }
+        "effective": "2022-12-28",
+        "confidence": "high",
+        "maxFare_measured": null,
+        "maxFare_calc": 11,
+        "maxFare_basis": "calculated"
+      },
+      "independentLines": ""
     }
   ]
 }

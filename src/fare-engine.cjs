@@ -37,7 +37,7 @@
     }
   }
 
-  function calculate(city, input) {
+  function calculate(city, input, options = {}) {
     const parsed = parseDistance(input);
     if (parsed.error) return { kind: 'invalid', message: parsed.error };
     if (city.pricing === 'stations') {
@@ -48,7 +48,13 @@
     for (const tier of city.tiers) {
       const upper = Math.round(tier.upTo * 100);
       // 恰好到分界点时，仍用这一档；多出 0.01 公里才进入下一档。
-      if (distance <= upper) return { kind: 'fare', fare: tier.fare, lower, upper: tier.upTo, extended: false };
+      if (distance <= upper) {
+        const netMax = city.original?.networkMaxFare;
+        if (options.capAtNetworkMax && Number.isFinite(netMax) && netMax > 0 && tier.fare > netMax) {
+          return { kind: 'fare', fare: netMax, lower, upper: null, capped: true, networkCapped: true, extended: false };
+        }
+        return { kind: 'fare', fare: tier.fare, lower, upper: tier.upTo, extended: false };
+      }
       lower = tier.upTo;
     }
     const last = city.tiers[city.tiers.length - 1];
@@ -60,15 +66,25 @@
     }
     const step = Math.round(city.stepKm * 100);
     const count = Math.ceil((distance - Math.round(last.upTo * 100)) / step);
+    const rawFare = last.fare + count;
+    const netMax = city.original?.networkMaxFare;
+    if (options.capAtNetworkMax && Number.isFinite(netMax) && netMax > 0 && rawFare > netMax) {
+      const maxSteps = Math.max(0, netMax - last.fare);
+      return {
+        kind: 'fare', fare: netMax,
+        lower: last.upTo + maxSteps * city.stepKm,
+        upper: null, capped: true, networkCapped: true, extended: true,
+      };
+    }
     return {
-      kind: 'fare', fare: last.fare + count,
+      kind: 'fare', fare: rawFare,
       lower: last.upTo + (count - 1) * city.stepKm,
       upper: last.upTo + count * city.stepKm, extended: true,
     };
   }
 
-  function compare(cities, input, order = 'fare') {
-    const rows = cities.map(city => ({ city, ...calculate(city, input) }));
+  function compare(cities, input, order = 'fare', options = {}) {
+    const rows = cities.map(city => ({ city, ...calculate(city, input, options) }));
     return rows.sort((a, b) => {
       if (order === 'name') return a.city.name.localeCompare(b.city.name, 'zh-CN');
       const aHasFare = a.kind === 'fare';
@@ -81,6 +97,7 @@
 
   function interval(result) {
     if (result.kind !== 'fare') return result.message;
+    if (result.networkCapped) return '已达线网最高价 ' + result.fare + ' 元（开启“允许溢出”可继续推算）';
     if (result.capped) return result.lower + ' 公里以上，按封顶规则';
     return result.lower === 0 ? '0 < 里程 ≤ ' + result.upper + ' 公里'
       : result.lower + ' < 里程 ≤ ' + result.upper + ' 公里';
@@ -97,7 +114,7 @@
     const data = [['城市', '输入里程(公里)', '规则测算票价(元)', '命中区间', '数据依据', '规则摘要', '来源', '来源网址', '整理日期', '适用说明']];
     for (const row of rows) {
       data.push([row.city.name, km, row.fare ?? '', interval(row), row.city.audit.label,
-        row.city.rule, row.city.sources[0]?.type || '', row.city.sources.map(s => s.url).join(' ; '), checkedOn,
+        row.city.rule, row.city.sources[0]?.title || row.city.sources[0]?.type || '', row.city.sources.map(s => s.url).join(' ; '), checkedOn,
         '普通成人单程票规则测算；不代表可达线路或实时售票报价。' + row.city.scope]);
     }
     return '\uFEFF' + data.map(cells => cells.map(csvCell).join(',')).join('\r\n');

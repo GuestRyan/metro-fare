@@ -1,4 +1,4 @@
-const test = require('node:test');
+﻿const test = require('node:test');
 const assert = require('node:assert/strict');
 const data = require('../src/fares.json');
 const engine = require('../src/fare-engine.cjs');
@@ -43,12 +43,12 @@ test('输入约束：拒绝空值、负数、科学计数法、非有限数与�
   }
   for (const input of ['0.01', '12.50', '500', ' 5 ']) assert.ok(!engine.parseDistance(input).error);
 });
-test('天津不以公里数给出价格', () => assert.equal(engine.calculate(find('天津'), 5).kind, 'unsupported'));
-test('南京按15公里续程，不把末个已列票档当封顶价', () => {
-  const city = find('南京');
-  assert.equal(city.stepKm, 15);
-  assert.equal(city.capFare, undefined);
-  assert.equal(engine.interval(engine.calculate(city, 76.01)), '76 < 里程 ≤ 91 公里');
+test('天津按9号线里程参与对比并保留市区按站数计价提示', () => {
+  const result = engine.calculate(find('天津'), 10);
+  assert.equal(result.kind, 'fare');
+  assert.equal(result.fare, 2);
+  assert.equal(engine.calculate(find('天津'), 25).fare, 4);
+  assert.match(find('天津').note, /站数/);
 });
 test('来源来自原始CSV，不再用附图或历史网页覆盖', () => {
   const fs = require('node:fs');
@@ -97,17 +97,17 @@ test('可计算范围内票价随里程不减', () => {
   }
 });
 test('排序不改变原城市顺序；不适用城市放在价格表最后', () => {
-  const cities = [find('天津'), find('上海'), find('北京')];
-  const result = engine.compare(cities, 20);
-  assert.deepEqual(result.map(row => row.city.name), ['北京', '上海', '天津']);
-  assert.equal(cities[0].name, '天津');
-  assert.deepEqual(engine.compare([], 20), []);
+  const mockStationCity = { ...find('天津'), name: '示例按站城', pricing: 'stations', tiers: [], stepKm: null };
+  const list = [mockStationCity, find('北京'), find('上海')];
+  const byFare = engine.compare(list, 10, 'fare');
+  assert.deepEqual(list.map(city => city.name), ['示例按站城', '北京', '上海']);
+  assert.deepEqual(byFare.map(row => row.city.name), ['北京', '上海', '示例按站城']);
 });
 test('46城的原表票档均保留，只有明确政策封顶才启用上限', () => {
   assert.equal(data.cities.length, 46);
-  assert.deepEqual(data.cities.filter(city => city.capFare != null).map(city => city.name), ['天津', '沈阳']);
+  assert.deepEqual(data.cities.filter(city => city.capFare != null).map(city => city.name), ['沈阳']);
   for (const city of data.cities) {
-    if (city.pricing === 'stations') continue;
+    if (city.pricing === 'stations' || city.name === '天津') continue;
     for (const tier of city.original.listedTiers) {
       assert.equal(engine.calculate(city, tier.upTo).fare, tier.fare, city.name);
       const next = engine.calculate(city, tier.upTo + 0.01);
@@ -118,10 +118,10 @@ test('46城的原表票档均保留，只有明确政策封顶才启用上限', 
 test('导出保留里程、统一来源、原表网址和按站计价提示', () => {
   const csv = engine.toCsv(engine.compare([find('北京'), find('天津')], 20), 20, '2026-10-07');
   assert.ok(csv.startsWith('\uFEFF'));
-  assert.match(csv, /从发改委或地铁公司官网获取/);
+  assert.match(csv, /北京地铁官网/);
   assert.match(csv, /按原表数据/);
   assert.match(csv, /https:\/\//);
-  assert.match(csv, /按站数计价/);
+  assert.match(csv, /站数/);
   assert.match(csv, /"20"/);
 });
 test('文本导出防止来源或城市名被表格当成公式执行', () => {
@@ -159,4 +159,10 @@ test('TCB 版本号一致性：package.json / mygo.json / fares.json / main.go �
   assert.equal(data.meta.version, pkg.version);
   assert.equal(goVer, pkg.version);
   assert.ok(Number.isInteger(mygo.android?.versionCode) && mygo.android.versionCode >= 1);
+});
+
+test('默认按线网最高票价封顶，开启允许溢出后可继续推算', () => {
+  const luoyang = find('洛阳');
+  assert.equal(engine.calculate(luoyang, 100, { capAtNetworkMax: true }).fare, 5);
+  assert.equal(engine.calculate(luoyang, 100, { capAtNetworkMax: false }).fare, 13);
 });

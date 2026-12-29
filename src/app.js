@@ -10,7 +10,7 @@
   const state = {
     selected: new Set(), mode: 'multiple', distance: '', sort: 'fare', sortDir: 'asc',
     matrixSort: { key: null, dir: null }, detail: null,
-    matrixMin: 2, matrixMax: 10, matrixStep: 1, viewMode: 'table', theme: 'dark',
+    matrixMin: 2, matrixMax: 10, matrixStep: 1, viewMode: 'table', theme: 'dark', allowOverflow: false,
     kmScaleMode: 'proportional', kmStep: 10, maxSeries: 10, dynamicColors: false,
   };
   const WAVE_DELAYS = [0, 50, 90, 120, 140];
@@ -53,14 +53,18 @@
   }
 
   function matrixMaxFare(city) {
-    if (city.pricing === 'stations') return city.original?.networkMaxFare ?? null;
     if (city.capFare != null) return city.capFare;
+    if (Number.isFinite(city.original?.networkMaxFare) && city.original.networkMaxFare > 0) {
+      return city.original.networkMaxFare;
+    }
     const tiers = city.tiers || [];
-    return tiers.length ? tiers[tiers.length - 1].fare : (city.original?.networkMaxFare ?? null);
+    return tiers.length ? tiers[tiers.length - 1].fare : null;
   }
 
   function matrixKm(city, fare) {
     if (city.pricing === 'stations') return null;
+    const max = matrixMaxFare(city);
+    if (!state.allowOverflow && max != null && fare > max) return null;
     let last = null;
     for (const tier of city.tiers || []) {
       if (fare === tier.fare) return { km: tier.upTo };
@@ -80,6 +84,7 @@
     const max = matrixMaxFare(city);
     let extra = '';
     if (city.capFare === fare) extra = '<sup class="matrix-cap">封顶</sup>';
+    else if (!state.allowOverflow && max === fare) extra = '<sup class="matrix-cap">最高</sup>';
     else if (next && next.km > value.km && (max == null || fare < max)) {
       extra = '<sup class="matrix-inc">+' + (next.km - value.km) + '</sup>';
     }
@@ -229,7 +234,7 @@
     const series = usable.map((city, index) => ({
       id: city.id, name: city.name, color: activeColors()[index % activeColors().length],
       points: xValues.map(x => {
-        const result = calculate(city, String(x));
+        const result = calculate(city, String(x), { capAtNetworkMax: !state.allowOverflow });
         return result.kind === 'fare' ? { x, y: result.fare } : null;
       }).filter(Boolean),
     }));
@@ -1166,7 +1171,7 @@
       : showTutorial ? '使用方法' : parsed.error ? '票价查询' : parsed.km + ' 公里票价';
     rows = matrixMode || parsed.error || showTutorial
       ? []
-      : compare([...state.selected].map(id => byId.get(id)), state.distance, state.sort);
+      : compare([...state.selected].map(id => byId.get(id)), state.distance, state.sort, { capAtNetworkMax: !state.allowOverflow });
     if (rows.length && state.sortDir === 'desc') {
       if (state.sort === 'name') {
         rows.reverse();
@@ -1207,7 +1212,7 @@
     const city = byId.get(state.detail);
     panel.hidden = !city || rows.length === 0;
     if (!city || !rows.length) return;
-    const result = calculate(city, state.distance);
+    const result = calculate(city, state.distance, { capAtNetworkMax: !state.allowOverflow });
     const tiers = city.tiers.map((tier, index) => {
       const active = result.kind === 'fare' && result.fare === tier.fare;
       const delay = WAVE_DELAYS[Math.min(index, WAVE_DELAYS.length - 1)];
@@ -1224,7 +1229,7 @@
     }
     panel.innerHTML = `<div class="rule-heading">
       <h3 id="rule-title">${escapeHtml(city.name)}计价规则</h3>
-      <button class="detail-button" data-source="${escapeHtml(city.id)}">来源详情</button>
+      <a class="detail-button detail-link" href="${escapeHtml(city.sources[0]?.url || '#')}" target="_blank" rel="noopener noreferrer">来源详情</a>
     </div>
     <p class="rule-description">${escapeHtml(interval(result))}</p>
     <p>${escapeHtml(city.rule)}</p>
@@ -1233,36 +1238,151 @@
   }
 
   function sourceText(source) {
-    return escapeHtml(source.type || source.title || '');
+    return escapeHtml(source.title || source.type || '');
   }
 
+  function renderRuleTierStrip(city) {
+    const tiers = Array.isArray(city.tiers) ? city.tiers : [];
+    if (!tiers.length) return '';
+    const hasPolicyCap = Number.isFinite(city.capFare) && city.capFare > 0;
+    const blocks = [];
+    const fmtKm = v => (Number.isInteger(v) ? String(v) : String(+v.toFixed(1))) + 'km';
+    const first = tiers[0];
+    blocks.push({
+      stepKm: Number(first.upTo),
+      fareStart: Number(first.fare),
+      fareEnd: Number(first.fare),
+      isBase: true,
+      isCap: hasPolicyCap && Number(first.fare) === city.capFare,
+      fromKm: 0,
+      toKm: Number(first.upTo),
+    });
+    for (let i = 1; i < tiers.length; i++) {
+      const prev = tiers[i - 1];
+      const curr = tiers[i];
+      const stepKm = +(Number(curr.upTo) - Number(prev.upTo)).toFixed(2);
+      const fare = Number(curr.fare);
+      const last = blocks[blocks.length - 1];
+      if (!last.isBase && last.stepKm === stepKm && fare === last.fareEnd + 1) {
+        last.fareEnd = fare;
+        last.toKm = Number(curr.upTo);
+        if (hasPolicyCap && fare === city.capFare) last.isCap = true;
+      } else {
+        blocks.push({
+          stepKm,
+          fareStart: fare,
+          fareEnd: fare,
+          isBase: false,
+          isCap: hasPolicyCap && fare === city.capFare,
+          fromKm: Number(prev.upTo),
+          toKm: Number(curr.upTo),
+        });
+      }
+    }
+    const netMax = Number.isFinite(city.original?.networkMaxFare) ? city.original.networkMaxFare : null;
+    const ariaText = `${city.name}分段计价规则：` + blocks.map(b => `${fmtKm(b.stepKm)} ${b.fareStart === b.fareEnd ? b.fareStart : b.fareStart + '-' + b.fareEnd}元`).join('，');
+    const items = blocks.map(b => {
+      const fareLabel = b.fareStart === b.fareEnd ? `${b.fareStart}元` : `${b.fareStart}-${b.fareEnd}元`;
+      const tip = b.isBase
+        ? `起步 ${fmtKm(b.toKm)} 内 ${fareLabel}`
+        : `里程 ${b.fromKm}–${b.toKm}km，每 ${fmtKm(b.stepKm)} 加1元（${fareLabel}${b.isCap ? '，封顶' : ''}）`;
+      const cls = ['rule-tier-seg', b.isBase ? 'is-base' : '', b.isCap ? 'is-cap' : ''].filter(Boolean).join(' ');
+      return `<div class="${cls}" title="${escapeHtml(tip)}">`
+        + `<span class="rule-tier-km">${fmtKm(b.stepKm)}</span>`
+        + `<span class="rule-tier-fare">${escapeHtml(fareLabel)}${b.isCap ? '<sup class="rule-tier-badge">顶</sup>' : ''}</span>`
+        + '</div>';
+    }).join('');
+    const maxNote = '';
+    const totalSegs = blocks.length + (maxNote ? 1 : 0); const cols = Math.min(5, Math.max(1, totalSegs)); return `<div class="rule-tier-strip" style="--tier-cols:${cols}" role="group" aria-label="${escapeHtml(ariaText)}">${items}${maxNote}</div>`;
+  }
+  const OPENING_DATES = {
+    '北京':'1969-10-01','天津':'1984-12-28','上海':'1993-05-28','上海·旧':'1993-05-28',
+    '广州':'1997-06-28','广州 / 佛山':'1997-06-28','长春':'2002-10-30','大连':'2003-05-01',
+    '武汉':'2004-07-28','深圳':'2004-12-28','重庆':'2005-06-18','南京':'2005-09-03',
+    '成都':'2010-09-27','沈阳':'2010-09-27','佛山':'2010-11-03','西安':'2011-09-16',
+    '苏州':'2012-04-28','昆明':'2012-06-28','杭州':'2012-11-24','哈尔滨':'2013-09-26',
+    '郑州':'2013-12-28','长沙':'2014-04-29','宁波':'2014-05-30','无锡':'2014-07-01',
+    '青岛':'2015-12-16','南昌':'2015-12-26','福州':'2016-05-18','东莞':'2016-05-27',
+    '南宁':'2016-06-28','合肥':'2016-12-26','石家庄':'2017-06-26','贵阳':'2017-12-28',
+    '厦门':'2017-12-31','乌鲁木齐':'2018-10-25','温州':'2019-01-23','济南':'2019-04-01',
+    '兰州':'2019-06-23','常州':'2019-09-21','徐州':'2019-09-28','呼和浩特':'2019-12-29',
+    '太原':'2020-12-26','洛阳':'2021-03-28','绍兴':'2021-06-28','芜湖':'2021-11-03',
+    '金华':'2022-08-30','南通':'2022-11-10','台州':'2022-12-28'
+  };
+  const LINE_COLORS = [
+    [/首都机场/, ['#B7A6CC','#7D6A96']],[/大兴机场/, ['#5B9BF0','#0049A5']],
+    [/西郊线/, ['#F87171','#C8102E']],[/亦庄T1/, ['#F472B6','#C01864']],
+    [/磁浮线|磁浮快线/, ['#67E8F9','#0E7490']],[/市域机场线/, ['#7DD3FC','#0369A1']],
+    [/松江有轨/, ['#FCD34D','#B45309']],[/APM/, ['#60A5FA','#1D4ED8']],
+    [/海珠有轨/, ['#86EFAC','#15803D']],[/黄埔有轨/, ['#FCA5A5','#B91C1C']],
+    [/龙华有轨/, ['#6EE7B7','#047857']],[/坪山云巴/, ['#93C5FD','#1D4ED8']],
+    [/蓉2号线/, ['#C4B5FD','#6D28D9']],[/光谷有轨/, ['#FDBA74','#C2410C']],
+    [/车都有轨/, ['#F9A8D4','#BE185D']],[/江跳线/, ['#5EEAD4','#0F766E']],
+    [/璧铜线/, ['#A5B4FC','#4338CA']],[/杭海城际/, ['#FB923C','#C2410C']],
+    [/绍兴1号线|姑娘桥/, ['#F87171','#B91C1C']],[/杭德城际/, ['#34D399','#047857']],
+    [/河西有轨/, ['#F87171','#DC2626']],[/麒麟有轨/, ['#86EFAC','#16A34A']],
+    [/西户/, ['#FBBF24','#B45309']],[/高新有轨/, ['#4ADE80','#15803D']],
+    [/市区主网|站数/, ['#FCA5A5','#B91C1C']],[/9号线|津滨/, ['#38BDF8','#0284C7']],
+    [/浑南现代有轨/, ['#60A5FA','#2563EB']],[/201路|202路/, ['#FDE047','#A16207']],
+    [/城阳有轨/, ['#5EEAD4','#0F766E']],[/滨海快线|F1/, ['#38BDF8','#0369A1']],
+    [/济阳线/, ['#67E8F9','#0E7490']],[/济南云巴/, ['#A7F3D0','#047857']],
+    [/54路|55路/, ['#F87171','#B91C1C']]
+  ];
+  function getLineColor(t) { for (const [r, c] of LINE_COLORS) if (r.test(t)) return c; return ['#E2E8F0','#334155']; }
+  function splitIndependentLines(raw) {
+    if (!raw) return [];
+    const out = [];
+    for (const part of String(raw).split(/[；;]+/).map(x => x.trim()).filter(Boolean)) {
+      const ci = part.search(/[：:]/);
+      if (ci > 0 && part.slice(0, ci).includes('、')) {
+        const body = part.slice(ci + 1).trim();
+        for (const h of part.slice(0, ci).split('、').map(x => x.trim()).filter(Boolean)) out.push(h + '：' + body);
+      } else out.push(part);
+    }
+    return out;
+  }
+  function renderIndependentLines(raw) {
+    const lines = splitIndependentLines(raw);
+    if (!lines.length) return '';
+    const items = lines.map(line => {
+      const [dark, light] = getLineColor(line);
+      const ci = line.search(/[：:]/);
+      const body = ci > 0
+        ? '<strong class="indep-line-name">' + escapeHtml(line.slice(0, ci)) + '</strong><span class="indep-line-sep">：</span><span class="indep-line-desc">' + escapeHtml(line.slice(ci + 1).trim()) + '</span>'
+        : '<span class="indep-line-desc">' + escapeHtml(line) + '</span>';
+      return '<div class="indep-line-item" style="--line-dark:' + dark + ';--line-light:' + light + '">' + body + '</div>';
+    }).join('');
+    return '<div class="independent-line-note"><span class="indep-watermark" aria-hidden="true">独立计费</span><div class="indep-lines-list">' + items + '</div></div>';
+  }
   function renderSources() {
     const term = $('#source-search').value.trim().toLowerCase();
     const matches = cities.filter(city => {
-      const fields = [city.name, ...city.sources.flatMap(source => [source.title, source.type])];
+      const fields = [city.name, city.independentLines, city.scope, ...city.sources.flatMap(source => [source.title, source.type])];
       return fields.some(value => String(value ?? '').toLowerCase().includes(term));
     });
-    $('#source-rows').innerHTML = matches.map(city => `<tr>
-      <td>${escapeHtml(city.name)}</td>
-      <td>${escapeHtml(city.rule)}</td>
-      <td>${escapeHtml(city.original.effective)}</td>
-      <td>${city.sources.map(sourceText).join('<br>')}
-        <button class="detail-button" data-source="${escapeHtml(city.id)}">详情</button>
-      </td>
-    </tr>`).join('') || '<tr><td colspan="4">无匹配记录</td></tr>';
+    const gzIdx = matches.findIndex(c => c.name === '广州');
+    const fsIdx = matches.findIndex(c => c.name === '佛山');
+    const displayRows = [];
+    matches.forEach((city, idx) => {
+      if (gzIdx !== -1 && fsIdx !== -1 && idx === fsIdx) return;
+      if (gzIdx !== -1 && fsIdx !== -1 && idx === gzIdx) {
+        const fsCity = matches[fsIdx];
+        displayRows.push({ ...city, name: '广州 / 佛山', rule: '广佛同网同价，' + city.rule, independentLines: [city.independentLines, fsCity.independentLines].filter(Boolean).join('；'), original: { ...city.original, effective: city.original.effective || fsCity.original.effective }, sources: fsCity.sources?.length ? fsCity.sources : city.sources });
+      } else displayRows.push(city);
+    });
+    displayRows.sort((a, b) => (OPENING_DATES[a.name] || '9999-99-99').localeCompare(OPENING_DATES[b.name] || '9999-99-99') || a.name.localeCompare(b.name, 'zh-CN'));
+    $('#source-rows').innerHTML = displayRows.map(city => {
+      const od = OPENING_DATES[city.name] || '';
+      return `<tr><td><div class="city-cell"><span class="city-cell-name">${escapeHtml(city.name)}</span>${od ? `<span class="city-open-pill" title="首条轨道交通开通日期">${od}</span>` : ''}</div></td><td><div class="source-rule-cell"><div class="source-rule-copy"><div>${escapeHtml(city.rule)}</div>${renderIndependentLines(city.independentLines)}</div>${renderRuleTierStrip(city)}</div></td><td>${escapeHtml(city.original.effective)}</td><td>${city.sources.map(sourceText).join('<br>')}<a class="detail-button detail-link" href="${escapeHtml(city.sources[0]?.url || '#')}" target="_blank" rel="noopener noreferrer">详情</a></td></tr>`;
+    }).join('') || '<tr><td colspan="4">无匹配记录</td></tr>';
   }
-
   function openSource(id) {
     const city = byId.get(id);
-    if (!city) return;
-    $('#dialog-title').textContent = city.name + '数据来源';
-    $('#dialog-body').innerHTML = `<dl class="source-fields">
-      <dt>计价规则</dt><dd>${escapeHtml(city.rule)}</dd>
-      <dt>规则生效</dt><dd>${escapeHtml(city.original.effective)}</dd>
-      <dt>备注</dt><dd>${escapeHtml(city.scope)}</dd>
-      <dt>来源</dt><dd>${city.sources.map(sourceText).join('<br>')}</dd>
-    </dl>`;
-    $('#source-dialog').showModal();
+    const url = city && city.sources[0]?.url;
+    if (url && /^https?:\/\//i.test(url)) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+    return;
   }
 
   const THEME_KEY = 'metro-fare.theme';
@@ -1291,9 +1411,17 @@
       }
       const instant = forceInstant || !initialized || lastInputWasKeyboard || isReducedMotion();
       indicator.dataset.instant = instant ? 'true' : 'false';
+      const prevLeft = indicator.dataset.lastLeft;
+      const nextLeft = String(active.offsetLeft);
       indicator.style.width = active.offsetWidth + 'px';
       indicator.style.transform = 'translate3d(' + active.offsetLeft + 'px, 0, 0)';
       indicator.style.opacity = '1';
+      if (!instant && prevLeft !== undefined && prevLeft !== nextLeft) {
+        indicator.classList.remove('is-stretching');
+        void indicator.offsetWidth;
+        indicator.classList.add('is-stretching');
+      }
+      indicator.dataset.lastLeft = nextLeft;
       container.dataset.segReady = 'true';
       if (onSync) onSync(active);
       if (instant) {
@@ -1310,6 +1438,7 @@
     return sync;
   }
 
+  let spotlightBarInitialized = false;
   function syncTopbarBeam(activeTab) {
     const topbar = $('.topbar');
     if (!topbar || !activeTab) return;
@@ -1317,6 +1446,20 @@
     const tabRect = activeTab.getBoundingClientRect();
     const beamX = tabRect.left - barRect.left + tabRect.width / 2;
     topbar.style.setProperty('--mood-beam-x', beamX.toFixed(1) + 'px');
+    const spotBar = $('.topbar-spotlight-bar');
+    if (spotBar && tabRect.width > 0) {
+      const instant = !spotlightBarInitialized || lastInputWasKeyboard || isReducedMotion();
+      spotBar.dataset.instant = instant ? 'true' : 'false';
+      const barWidth = Math.max(24, tabRect.width - 8);
+      const barLeft = tabRect.left - barRect.left + (tabRect.width - barWidth) / 2;
+      spotBar.style.width = barWidth.toFixed(1) + 'px';
+      spotBar.style.transform = 'translate3d(' + barLeft.toFixed(1) + 'px, 0, 0)';
+      spotBar.style.opacity = '1';
+      if (instant) {
+        requestAnimationFrame(() => { spotBar.dataset.instant = 'false'; });
+      }
+      spotlightBarInitialized = true;
+    }
   }
 
   let updateNavSeg = () => {};
@@ -1340,6 +1483,104 @@
   updateNavSeg(true);
   updateThemeSeg(true);
   updateViewSeg(true);
+
+
+  // S2.4+: Sliding Row Hover Highlight across tables
+  (function initSlidingRowHover() {
+    if (typeof window.matchMedia !== 'function' || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    document.querySelectorAll('.table-scroll').forEach(wrap => {
+      const table = wrap.querySelector('table');
+      const tbody = table && table.querySelector('tbody');
+      if (!table || !tbody) return;
+      const pill = document.createElement('span');
+      pill.className = 'row-hover-pill';
+      pill.setAttribute('aria-hidden', 'true');
+      pill.dataset.instant = 'true';
+      wrap.prepend(pill);
+      wrap.dataset.rowHoverReady = 'true';
+
+      let visible = false;
+      let activeRow = null;
+
+      const hide = () => {
+        visible = false;
+        activeRow = null;
+        pill.style.opacity = '0';
+      };
+
+      const positionTo = (tr, forceInstant = false) => {
+        if (!tr || !tr.isConnected || isReducedMotion()) {
+          hide();
+          return;
+        }
+        const wrapRect = wrap.getBoundingClientRect();
+        const rowRect = tr.getBoundingClientRect();
+        if (rowRect.height <= 0) {
+          hide();
+          return;
+        }
+        const top = rowRect.top - wrapRect.top + wrap.scrollTop;
+        const width = Math.max(wrap.clientWidth, table.offsetWidth);
+        const instant = forceInstant || !visible;
+        pill.dataset.instant = instant ? 'true' : 'false';
+        pill.style.width = width.toFixed(1) + 'px';
+        pill.style.height = rowRect.height.toFixed(1) + 'px';
+        pill.style.transform = 'translate3d(0, ' + top.toFixed(1) + 'px, 0)';
+        if (instant) {
+          void pill.offsetWidth;
+          pill.dataset.instant = 'false';
+        }
+        pill.style.opacity = '1';
+        visible = true;
+        activeRow = tr;
+      };
+
+      tbody.addEventListener('pointerover', event => {
+        const tr = event.target && event.target.closest ? event.target.closest('tr') : null;
+        if (!tr || !tbody.contains(tr) || tr === activeRow) return;
+        positionTo(tr, false);
+      }, { passive: true });
+
+      tbody.addEventListener('pointerleave', hide, { passive: true });
+      wrap.addEventListener('pointerleave', hide, { passive: true });
+
+      if (typeof MutationObserver === 'function') {
+        const mo = new MutationObserver(() => {
+          if (activeRow && !activeRow.isConnected) hide();
+        });
+        mo.observe(tbody, { childList: true });
+      }
+      if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(() => {
+          if (visible && activeRow && activeRow.isConnected) positionTo(activeRow, true);
+        });
+        ro.observe(wrap);
+      }
+    });
+  })();
+
+  // TCB Style S2.5: Restrained Magnetic CTA
+  (function initS25PointerEffects() {
+    if (typeof window.matchMedia !== 'function' || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const cta = $('.primary-button');
+    if (cta) {
+      cta.addEventListener('pointermove', event => {
+        if (isReducedMotion() || cta.disabled) return;
+        const rect = cta.getBoundingClientRect();
+        const dx = (event.clientX - (rect.left + rect.width / 2)) * 0.14;
+        const dy = (event.clientY - (rect.top + rect.height / 2)) * 0.14;
+        const clamp = v => Math.max(-4, Math.min(4, v));
+        cta.dataset.magActive = 'true';
+        cta.style.setProperty('--mag-x', clamp(dx).toFixed(2) + 'px');
+        cta.style.setProperty('--mag-y', clamp(dy).toFixed(2) + 'px');
+      }, { passive: true });
+      cta.addEventListener('pointerleave', () => {
+        cta.dataset.magActive = 'false';
+        cta.style.setProperty('--mag-x', '0px');
+        cta.style.setProperty('--mag-y', '0px');
+      });
+    }
+  })();
 
   function applyMatrixRange() {
     const min = Number($('#matrix-min').value);
@@ -1504,6 +1745,10 @@
     renderResults({ animateRows: true });
     triggerFlash($('#selected-count'));
   });
+  $('#allow-overflow').addEventListener('change', event => {
+    state.allowOverflow = Boolean(event.target.checked);
+    renderResults({ animateRows: true });
+  });
   $('#sort').addEventListener('change', event => {
     state.sort = event.target.value;
     state.sortDir = 'asc';
@@ -1566,10 +1811,6 @@
     updateNavSeg(false);
   }));
   $('#source-search').addEventListener('input', renderSources);
-  $('#close-dialog').addEventListener('click', () => $('#source-dialog').close());
-  $('#source-dialog').addEventListener('click', event => {
-    if (event.target === $('#source-dialog')) $('#source-dialog').close();
-  });
   $('#export-csv').addEventListener('click', () => {
     if (!rows.length) return;
     const km = parseDistance(state.distance).km;
