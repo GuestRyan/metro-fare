@@ -1,7 +1,7 @@
 {
   "meta": {
     "name": "城市轨道交通票价查询软件",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "checkedOn": "2026-12-30",
     "source": "从发改委或地铁公司官网获取",
     "inputFile": "地铁票价对比.csv",

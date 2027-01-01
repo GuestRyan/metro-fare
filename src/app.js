@@ -261,6 +261,101 @@
     replayClass(el, 'is-sync-flash');
   }
 
+  const HOLD_DELETE_MS = 850;
+  function showToast(message, options = {}) {
+    const host = $('#toast-host');
+    if (!host) return () => {};
+    const duration = Number.isFinite(options.duration) ? options.duration : 3000;
+    const toast = document.createElement('div');
+    toast.className = 'toast-item';
+    const text = document.createElement('span');
+    text.textContent = message;
+    toast.appendChild(text);
+    let timer = 0;
+    const dismiss = () => {
+      if (timer) clearTimeout(timer);
+      toast.classList.remove('is-visible');
+      if (isReducedMotion()) { toast.remove(); return; }
+      setTimeout(() => toast.remove(), 160);
+    };
+    if (typeof options.undo === 'function') {
+      const undo = document.createElement('button');
+      undo.type = 'button';
+      undo.className = 'toast-undo';
+      undo.textContent = '撤销';
+      undo.addEventListener('click', () => { options.undo(); dismiss(); });
+      toast.appendChild(undo);
+    }
+    host.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('is-visible'));
+    timer = setTimeout(dismiss, duration);
+    return dismiss;
+  }
+
+  function attachHoldToDelete(button, onConfirm, label) {
+    if (!button || button.dataset.holdBound === 'true') return;
+    button.dataset.holdBound = 'true';
+    let timer = 0;
+    let armed = false;
+    const cancel = (earlyRelease) => {
+      if (timer) { clearTimeout(timer); timer = 0; }
+      if (!armed) return;
+      armed = false;
+      button.classList.remove('is-holding');
+      if (earlyRelease) showToast('长按以' + label, { duration: 1800 });
+    };
+    const start = () => {
+      if (armed) return;
+      armed = true;
+      button.classList.add('is-holding');
+      timer = setTimeout(() => {
+        armed = false;
+        button.classList.remove('is-holding');
+        onConfirm();
+      }, HOLD_DELETE_MS);
+    };
+    button.addEventListener('pointerdown', event => {
+      if (event.button !== 0 && event.pointerType === 'mouse') return;
+      event.preventDefault();
+      start();
+    });
+    button.addEventListener('pointerup', () => cancel(true));
+    button.addEventListener('pointercancel', () => cancel(false));
+    button.addEventListener('pointerleave', () => cancel(false));
+    button.addEventListener('keydown', event => {
+      if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
+        event.preventDefault();
+        start();
+      }
+    });
+    button.addEventListener('keyup', event => {
+      if (event.key === ' ' || event.key === 'Enter') cancel(true);
+    });
+    button.addEventListener('blur', () => cancel(false));
+  }
+
+  function animateFareNumbers() {
+    if (isReducedMotion()) return;
+    const cells = $('#fare-rows')?.querySelectorAll('.fare-number');
+    if (!cells?.length) return;
+    for (const cell of cells) {
+      const target = Number(cell.textContent);
+      if (!Number.isFinite(target)) continue;
+      const previous = Number(cell.dataset.fareValue);
+      cell.dataset.fareValue = String(target);
+      if (!Number.isFinite(previous) || previous === target) continue;
+      const started = performance.now();
+      const step = now => {
+        const progress = Math.min(1, (now - started) / 220);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        cell.textContent = String(Math.round(previous + (target - previous) * eased));
+        if (progress < 1) requestAnimationFrame(step);
+        else cell.textContent = String(target);
+      };
+      requestAnimationFrame(step);
+    }
+  }
+
   function applyRowWave(tbody) {
     if (!tbody || isReducedMotion() || lastInputWasKeyboard) return;
     const trs = tbody.querySelectorAll('tr');
@@ -1158,9 +1253,22 @@
       + '<span class="group-name" title="' + escapeHtml(group.name) + '">' + escapeHtml(group.name) + '</span>'
       + '<span class="group-size">' + group.cityIds.length + ' 城</span>'
       + '<button type="button" class="group-load" data-group-action="load" data-index="' + index + '">载入</button>'
-      + '<button type="button" data-group-action="rename" data-index="' + index + '">重命名</button>'
-      + '<button type="button" data-group-action="delete" data-index="' + index + '">删除</button>'
+      + '<button type="button" class="group-rename" data-group-action="rename" data-index="' + index + '">重命名</button>'
+      + '<button type="button" class="hold-to-delete group-delete" data-group-action="delete" data-index="' + index + '" aria-label="长按删除城市组 ' + escapeHtml(group.name) + '"><span class="hold-fill" aria-hidden="true"></span><span class="hold-label">长按删除</span></button>'
       + '</div>').join('') || '';
+    const deleteButtons = $('#group-list')?.querySelectorAll('[data-group-action="delete"]') || [];
+    deleteButtons.forEach(button => {
+      const idx = Number(button.dataset.index);
+      attachHoldToDelete(button, () => {
+        const current = loadGroups();
+        const removed = current[idx];
+        if (!removed) return;
+        current.splice(idx, 1);
+        saveGroups(current);
+        renderGroups();
+        showToast('已删除城市组「' + removed.name + '」', { duration: 3000 });
+      }, '删除城市组');
+    });
   }
   function saveCurrentGroup() {
     const name = $('#group-name').value.trim();
@@ -1194,12 +1302,6 @@
     } else if (action === 'rename') {
       const name = window.prompt('重命名城市组', group.name);
       if (name && name.trim()) { group.name = name.trim(); saveGroups(groups); renderGroups(); }
-    } else if (action === 'delete') {
-      if (window.confirm('删除城市组「' + group.name + '」？')) {
-        groups.splice(index, 1);
-        saveGroups(groups);
-        renderGroups();
-      }
     }
   });
 
@@ -1260,6 +1362,7 @@
     $('#fare-rows').innerHTML = matrixMode ? matrixRows()
       : rows.map(row => resultRow(row, lowest)).join('');
     if (options.animateRows) applyRowWave($('#fare-rows'));
+    animateFareNumbers();
     if (matrixMode) state.detail = null;
     else if (!state.selected.has(state.detail)) state.detail = rows[0]?.city.id;
     renderDetail(Boolean(options.revealDetail));
@@ -1861,10 +1964,21 @@
     triggerFlash($('#selected-count'));
   });
   $('#clear-selection').addEventListener('click', () => {
+    const previous = new Set(state.selected);
+    if (!previous.size) return;
     state.selected.clear();
     renderCities();
     renderResults({ animateRows: true });
     triggerFlash($('#selected-count'));
+    showToast('已清空 ' + previous.size + ' 座已选城市', {
+      duration: 3000,
+      undo: () => {
+        state.selected = new Set(previous);
+        renderCities();
+        renderResults({ animateRows: true });
+        triggerFlash($('#selected-count'));
+      }
+    });
   });
   $('#allow-overflow').addEventListener('change', event => {
     state.allowOverflow = Boolean(event.target.checked);
@@ -2153,23 +2267,18 @@
   });
 
 
-  let updateModeSeg = () => {};
-  const modeSegGroup = $('[data-seg-group="mode"]');
-  if (modeSegGroup) {
-    updateModeSeg = setupSegIndicator(modeSegGroup, '.mode-tab.active', 'soft');
-    updateModeSeg(true);
-    modeSegGroup.addEventListener('click', event => {
-      const btn = event.target.closest('[data-mode]');
-      if (!btn) return;
-      const nextMode = btn.dataset.mode;
-      if (nextMode === state.mode) return;
-      state.mode = nextMode;
-      modeSegGroup.querySelectorAll('[data-mode]').forEach(b => {
-        const active = b.dataset.mode === state.mode;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-pressed', String(active));
-      });
-      updateModeSeg(false);
+  const modeToggleBtn = $('#mode-toggle');
+  if (modeToggleBtn) {
+    const syncModeToggle = () => {
+      const isMulti = state.mode === 'multiple';
+      modeToggleBtn.textContent = isMulti ? '多城' : '单城';
+      modeToggleBtn.classList.toggle('is-active', isMulti);
+      modeToggleBtn.setAttribute('aria-pressed', String(isMulti));
+    };
+    syncModeToggle();
+    modeToggleBtn.addEventListener('click', () => {
+      state.mode = state.mode === 'multiple' ? 'single' : 'multiple';
+      syncModeToggle();
       if (state.mode === 'single' && state.selected.size > 1) {
         state.selected = new Set([[...state.selected][0]]);
       }

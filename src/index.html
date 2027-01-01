@@ -37,7 +37,7 @@
               <input id="distance" name="distance" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,2}" maxlength="3"
                 autocomplete="off" aria-label="乘车里程（公里）" aria-describedby="distance-error">
               <button type="button" id="distance-clear" class="clear-distance-btn">清除</button>
-              <button type="submit" class="primary-button">查询</button>
+              <button type="submit" class="primary-button">查询票价</button>
               <span id="selected-count" class="selected-count-pill"></span>
               <button type="button" id="toggle-controls-btn" class="mobile-collapse-btn" aria-expanded="true"><span class="btn-label">收起</span><svg class="collapse-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5L6 4.5L9 7.5"/></svg></button>
             </div>
@@ -48,10 +48,7 @@
             <div class="ctrl-block ctrl-cities">
               <span class="tcb-watermark" aria-hidden="true">城市</span>
               <div class="city-toolbar">
-                <span class="seg-group seg-group-sm mode-seg" data-seg-group="mode" role="group" aria-label="查询方式">
-                  <button type="button" class="mode-tab" data-mode="single" aria-pressed="false">单城</button>
-                  <button type="button" class="mode-tab active" data-mode="multiple" aria-pressed="true">多城</button>
-                </span>
+                <button type="button" id="mode-toggle" class="mode-toggle-btn is-active" aria-pressed="true" title="点击切换单城 / 多城模式">多城</button>
                 <input id="city-search" type="search" placeholder="搜索城市" aria-label="搜索城市名称" class="search-field">
                 <button type="button" id="select-all">全选</button>
                 <button type="button" id="clear-selection">清空</button>
@@ -64,7 +61,7 @@
               <div class="group-save-row">
                 <input id="group-name" type="text" placeholder="输入组名称" aria-label="城市组名称">
                 <span id="group-count" class="group-count-pill"></span>
-                <button type="button" id="group-save">保存</button>
+                <button type="button" id="group-save">保存城市组</button>
               </div>
               <div id="group-list" class="group-list"></div>
             </div>
@@ -92,17 +89,17 @@
                 <button type="button" class="scale-tab" data-km-scale="absolute" aria-pressed="false">数值</button>
               </span>
               <span class="km-step-inline"><span class="inline-label">间隔</span><input type="text" inputmode="numeric" maxlength="3" id="km-step" value="10" aria-label="公里数值刻度间隔"><span>公里</span></span>
-              <label class="dynamic-color-label"><input type="checkbox" id="dynamic-colors">动态对比色</label>
+              <label class="dynamic-color-label tcb-toggle-chip"><input type="checkbox" id="dynamic-colors">动态对比色</label>
             </span>
           </div>
           <div class="result-actions">
-            <label class="overflow-toggle"><input type="checkbox" id="allow-overflow">允许溢出</label>
+            <label class="overflow-toggle tcb-toggle-chip"><input type="checkbox" id="allow-overflow">允许溢出</label>
             <label for="sort" class="sr-only">排序</label>
             <select id="sort">
               <option value="fare">票价从低到高</option>
               <option value="name">城市名称</option>
             </select>
-            <button id="export-csv">导出 CSV</button>
+            <button id="export-csv">导出 CSV 数据</button>
           </div>
         </div>
         <div id="query-tutorial" class="query-tutorial" hidden>
@@ -139,13 +136,13 @@
     </section>
   </main>
   <div id="rule-popover" class="rule-popover" popover="auto" aria-label="城市计价规则速览"></div>
-  <button type="button" id="back-to-top" class="back-to-top" aria-label="回到顶部">↑ 顶部</button>
+  <button type="button" id="back-to-top" class="back-to-top" aria-label="回到顶部">返回顶部</button>
+  <div id="toast-host" class="toast-host" role="status" aria-live="polite" aria-atomic="true"></div>
   <script>__DATA__</script>
   <script>__ENGINE__</script>
   <script>__APP__</script>
 </body>
 </html>
-
 
 
 
